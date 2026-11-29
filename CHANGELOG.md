@@ -4,7 +4,7 @@ Alle sichtbaren Änderungen an der Prüfzelle, neueste zuerst. Aufbau nach [Keep
 
 _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `bun scripts/changelog.ts` ausführen._
 
-## 2026-11-29 – Neues Auto aus dem Hauptmenü startet frisch, Leistungskurve für E-Auto und Hybrid, Getriebe in der Werkbank
+## 2026-11-29 – Neues Auto aus dem Hauptmenü startet frisch, Leistungskurve für E-Auto und Hybrid, Getriebe in der Werkbank, Cockpit am Handy
 
 ### Geändert
 
@@ -15,6 +15,8 @@ _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `
 - Jede Wahl im Start-Assistenten außer „Weiter wie zuletzt“ startet jetzt eine neue Sandbox: das gewählte Fahrzeug, der Antrieb und die Strecke, Tempo und Position bei null, Trip A zurückgesetzt. Vorher blieb manchmal das alte Auto stehen und rollte weiter. Einstellungen je Fahrzeug (Tuning, E-Tuner, Antrieb, Tank) bleiben gespeichert. „Weiter wie zuletzt“ macht wie bisher dort weiter, wo du aufgehört hast. ([#156](https://github.com/SwissCheese26/engine-sandbox/issues/156), [#171](https://github.com/SwissCheese26/engine-sandbox/issues/171))
 - Der Linienschreiber mit der Leistungs- und Drehmomentkurve ist bei E-Autos und Hybriden wieder da, in der Prüfzelle und im Cockpit. Beim E-Auto zeigt der Messbogen die Volllastkurve der E-Motoren, beim Hybrid die des Verbrennungsmotors, jeweils mit der Spitzenleistung in PS. ([#168](https://github.com/SwissCheese26/engine-sandbox/issues/168), [#171](https://github.com/SwissCheese26/engine-sandbox/issues/171))
 - Das Getriebe ist leichter zu finden: Die Werkbank hat für Verbrenner und Hybride die Platte „Getriebe & Vmax“, „Zum Getriebe“ führt zu Getriebeart, Achsübersetzung, Ölkühler, Gängen und Zugkraftdiagramm. Bei Hybriden war der Getriebe-Bereich vorher ganz ausgeblendet. ([#169](https://github.com/SwissCheese26/engine-sandbox/issues/169), [#171](https://github.com/SwissCheese26/engine-sandbox/issues/171))
+- Der Tacho ist in jedem Cockpit-Design so hell wie der Drehzahlmesser. Auf dem Motorprüfstand war er gedimmt; dort steht er jetzt bei 0, das Mitteldisplay zeigt „Motorprüfstand: kein Tempo“. ([#172](https://github.com/SwissCheese26/engine-sandbox/issues/172), [#173](https://github.com/SwissCheese26/engine-sandbox/issues/173))
+- Das Design E-Tacho nutzt am Handy die ganze Breite und zeigt das Tempo, auch mit Verbrenner. Vorher stand alles in der linken Hälfte und unten wurde eine Box abgeschnitten. Bei der Sportlimousine passt die Reichweite unter der Tankanzeige wieder in die Breite. ([#172](https://github.com/SwissCheese26/engine-sandbox/issues/172), [#173](https://github.com/SwissCheese26/engine-sandbox/issues/173))
 
 ## 2026-11-28 – Hybridantrieb, jeder Antrieb in jedes Fahrzeug, gleicher Aufbau für Verbrenner und E-Auto, Fahrzeugwahl aus dem Hauptmenü greift wieder
 

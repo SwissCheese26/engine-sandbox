@@ -312,7 +312,7 @@
 /* phones: no empty speedometer box next to the power meter; the design/scale pickers move below the display */
 @media (max-width: 700px) {
   .ck[data-design="etacho"] {
-    grid-template-areas: "lamps lamps" "rpm rpm" "minis minis" "mfd mfd" "speed speed" "cruise cruise";
+    grid-template-areas: "lamps lamps" "rpm rpm" "minis minis" "mfd mfd" "speed speed" "console console" "cruise cruise";
   }
   /* #120: the power meter leaves room for speed, minis and the centre display on a phone screen */
   .ck[data-design="etacho"] .ck__dial--rpm {

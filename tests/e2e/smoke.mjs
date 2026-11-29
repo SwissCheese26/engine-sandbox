@@ -18,6 +18,7 @@ import { createRequire } from "node:module";
 import { extname, join, normalize, resolve } from "node:path";
 import { builderChecks } from "./builder.mjs";
 import { carDesignChecks } from "./car-designs.mjs";
+import { cockpitWidthChecks } from "./cockpit-width.mjs";
 import { evChecks } from "./ev.mjs";
 import { rangeChecks } from "./range.mjs";
 import { resumeSetupChecks } from "./resume-setup.mjs";
@@ -1108,6 +1109,8 @@ try {
   for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }]]) if (!skipped) await newInstanceChecks({ browser, base, outDir, failures, errors, label, viewport });
   // car-style cockpit designs (skins) at the smallest phone width and on desktop (tests/e2e/car-designs.mjs)
   for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await carDesignChecks({ browser, base, outDir, failures, errors, label, viewport });
+  // #172: every design fills the phone width (360/390/430 px) with combustion, EV and hybrid; both dials equally bright
+  if (!skipped) await cockpitWidthChecks({ browser, base, outDir, failures, errors });
   // Antriebstausch (#154): uniform control bar for both drives in every view, Tesla drive in the Citaro, V8 in the Model S
   for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await swapChecks({ browser, base, outDir, failures, errors, label, viewport });
   // Hybrid (#157): Prius in every view, electric start, engine on full throttle, power flow (tests/e2e/hybrid.mjs)
