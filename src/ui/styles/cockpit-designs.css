@@ -820,10 +820,11 @@
   display: block;
   font-size: var(--fs-12);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
   color: var(--ck-dim);
 }
+/* the value stays in one piece; the line wraps before it when the column is narrow (Sportlimousine at 390 px, #172) */
 .ck-mini__range b {
+  white-space: nowrap;
   font-weight: 600;
   color: var(--ck-light);
 }
