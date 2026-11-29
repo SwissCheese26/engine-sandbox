@@ -70,6 +70,7 @@ export class App {
   /** Hybrid drive (#157): its config (the motors and battery are evCfg) and operating mode. */
   private hyCfg: Readonly<HybridConfig> | null = null;
   private hyMode: HybridMode = "hybrid";
+  private evEmptyUntil = 0;
   private evPanel = new EvStatus();
   /** Werkbank, Elektroantrieb (#108): the E-Tuner plates. */
   private evBench = new EvBench();
@@ -854,7 +855,12 @@ export class App {
       if (this.wasRunning && !s.running && tankEmpty) this.fuelStall = true;
       if (s.running || !tankEmpty) this.fuelStall = false;
       this.wasRunning = s.running;
-      this.toasts.update({ state: s, outOfFuel: this.fuelStall, gearbox: this.inputs.dynoMode === "vehicle" ? this.gearbox.drivetrain.state : undefined, tyre: this.inputs.dynoMode === "vehicle" ? this.gearbox.drivetrain.state : undefined }, now, getSettings().limitHints === "toast");
+      // EV mode ran the battery empty: the strategy drives as Hybrid (#176), the mode display follows
+      if (this.hyCfg && this.hyMode === "ev" && this.evSim?.state.hybrid?.mode === "hybrid") {
+        this.setHybridMode("hybrid");
+        this.evEmptyUntil = now + 6000;
+      }
+      this.toasts.update({ state: s, outOfFuel: this.fuelStall, evEmpty: now < this.evEmptyUntil, gearbox: this.inputs.dynoMode === "vehicle" ? this.gearbox.drivetrain.state : undefined, tyre: this.inputs.dynoMode === "vehicle" ? this.gearbox.drivetrain.state : undefined }, now, getSettings().limitHints === "toast");
       if (this.inputs.dynoMode === "vehicle") this.gearbox.update(this.console.brakeHeld);
       {
         const ds = this.gearbox.drivetrain.state;

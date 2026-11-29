@@ -8,7 +8,7 @@
 // - at most `maxVisible` toasts at once: a new one pushes out the oldest (an "always" toast is pushed out last);
 // - each toast disappears after its lifetime.
 
-/** "info" = calm status note (e.g. catalyst heating, #135), never "always". */
+/** "info" = calm status note (e.g. catalyst heating, #135); "always" only for events the driver must see (EV mode → Hybrid). */
 export type ToastSeverity = "info" | "warning" | "critical";
 
 /** One condition the sandbox reports this frame. */

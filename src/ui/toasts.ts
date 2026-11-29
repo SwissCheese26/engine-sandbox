@@ -13,6 +13,8 @@ export interface ToastSources {
   gearbox?: Pick<DrivetrainState, "gearboxOilWarn" | "gearboxProtect" | "gearboxFailed">;
   /** Tyres (issue #144), chassis dyno only. */
   tyre?: Pick<DrivetrainState, "tyreWarn" | "tyreVibration" | "tyreFailed" | "tyreTreadHot">;
+  /** Hybrid EV mode ran the battery empty and switched to Hybrid (shown for a few seconds). */
+  evEmpty?: boolean;
 }
 
 /** Tyre message (issue #144) for the Getriebe-Pult note and the toast; "" = none. */
@@ -33,8 +35,9 @@ export function gearboxOilNote(s: Pick<DrivetrainState, "gearboxOilWarn" | "gear
 }
 
 /** Turns the engine state into toast conditions (pure, tested). */
-export function toastInputs({ state: s, outOfFuel, gearbox, tyre }: ToastSources): ToastInput[] {
+export function toastInputs({ state: s, outOfFuel, gearbox, tyre, evEmpty }: ToastSources): ToastInput[] {
   const out: ToastInput[] = [];
+  if (evEmpty) out.push({ key: "ev-empty", severity: "info", always: true, text: "Akku leer – Hybridmodus" });
   if (s.destroyed) {
     const fatal = [...s.damage].reverse().find((d) => d.fatal);
     out.push({ key: "destroyed", severity: "critical", always: true, text: fatal ? `Motor zerstört. ${fatal.message}` : "Motor zerstört." });

@@ -82,6 +82,31 @@ describe("hybrid strategy", () => {
     to(low, 50);
     run(low, 3, 0.3);
     expect(low.sim.state.hybrid!.engineOn).toBe(true);
+    expect(low.sim.state.hybrid!.mode).toBe("hybrid");
+  });
+
+  // EV mode (#176): kick-down and speed never start the engine, the electric top speed is the limit
+  for (const car of [prius, bmw]) {
+    test(`${car.name}: EV mode full throttle keeps the engine off and stays at evMaxKmh`, () => {
+      const r = hybridRig(car, "ev", car.setup.hybrid!.socMax);
+      let maxKmh = 0;
+      for (let i = 0; i < 40 * 60; i++) {
+        r.step(1);
+        maxKmh = Math.max(maxKmh, r.dt.state.speedKmh);
+        if (r.sim.battery.soc < car.setup.hybrid!.socMin) break;
+        expect(r.sim.state.hybrid!.engineOn).toBe(false);
+        expect(r.sim.state.hybrid!.mode).toBe("ev");
+      }
+      expect(maxKmh).toBeLessThanOrEqual(car.setup.hybrid!.evMaxKmh + 1);
+      expect(maxKmh).toBeGreaterThan(Math.min(60, car.setup.hybrid!.evMaxKmh - 10));
+    });
+  }
+
+  test("EV mode: an empty battery switches to Hybrid and the engine starts", () => {
+    const r = hybridRig(bmw, "ev", bmw.setup.hybrid!.socMin - 0.005);
+    run(r, 2, 1);
+    expect(r.sim.state.hybrid!.mode).toBe("hybrid");
+    expect(r.sim.state.hybrid!.engineOn).toBe(true);
   });
 
   test("Charge mode charges while driving, Sport keeps the engine running", () => {
