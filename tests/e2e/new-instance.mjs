@@ -3,7 +3,8 @@
 //   run state reset); "Weiter wie zuletzt" resumes the old one.
 // - the curve recorder (strip and sheet) is visible and drawn after revving for combustion, EV and hybrid, in the
 //   Prüfzelle and the cockpit, with the peak power in PS on the sheet.
-// - the Getriebe section (#113) is reachable from the Werkbank plate "Getriebe & Vmax" (Golf GTI).
+// - the Getriebe section (#113) is reachable from the Werkbank plate "Getriebe & Vmax" (Golf GTI), placed before
+//   "Kühlung" like the EV's; the tank level of the vehicle survives a new instance.
 import { join } from "node:path";
 
 const STEPS = [
@@ -144,5 +145,14 @@ export async function newInstanceChecks({ browser, base, outDir, failures, error
     if (!g.editor || g.ratios < 5 || !g.inView) fail(`Golf GTI: Gangübersetzungen nicht erreichbar (${JSON.stringify(g)})`);
     await page.screenshot({ path: join(outDir, `gears-${label}-golf-gti.png`) });
   }
+  // same rule as the EV's "Getriebe und Vmax": the plate stands right before "Kühlung"
+  const next = await page.evaluate(() => document.querySelector(".bench .plate--gearlink")?.nextElementSibling?.dataset.group);
+  if (next !== "cooling") fail(`Getriebe & Vmax nicht vor Kühlung (${next})`);
+
+  // the tank level is per vehicle as stored: 20 l in the Golf stays 20 l in the new instance with the Golf
+  await page.evaluate(() => window.__pruefzelle.gearbox.drivetrain.tank.setLevel(20));
+  await pick(page, base, "car", "car-vw-golf7-gti", "hills");
+  const tankL = await page.evaluate(() => window.__pruefzelle.gearbox.drivetrain.tank.levelL);
+  if (Math.abs(tankL - 20) > 0.5) fail(`Tankinhalt nicht übernommen (${tankL} l statt 20 l)`);
   await page.close();
 }

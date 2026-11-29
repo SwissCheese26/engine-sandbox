@@ -80,8 +80,6 @@ export class App {
   private lastTankL = Number.NaN;
   private inputs = defaultInputs();
   private bench: Workbench;
-  /** Werkbank plate "Getriebe & Vmax" for combustion and hybrid: leads to the Getriebe section (#113). */
-  private gearLink!: HTMLElement;
   private schematic = new Schematic();
   private nameplate = new Nameplate();
   private gauges = new InstrumentPanel();
@@ -241,7 +239,6 @@ export class App {
     this.gauges.setElectric(ev as EvConfig | null);
     this.gearbox.el.dataset.drive = on ? "ev" : "ice";
     this.gearbox.el.toggleAttribute("data-hybrid", !!hyNow);
-    this.gearLink.hidden = on && !hyNow;
     this.info.setElectricVmax(ev ? evRpmVmaxKmh(ev as EvConfig, this.gearbox.drivetrain.vehicle.wheelRadiusM) : null);
     for (const v of this.views.values()) if (v instanceof CockpitView) v.setElectric(ev as EvConfig | null, hyNow);
     this.gauges.setHybrid(!!hyNow, !!hyNow?.plugIn);
@@ -396,8 +393,8 @@ export class App {
       },
       { signal: this.abort.signal },
     );
-    // the EV has its "Getriebe und Vmax" plate in the Werkbank (#160); combustion and hybrid get the same entry, which
-    // leads to the one Getriebe section on the chassis dyno (gearbox type, final drive, oil cooler, ratios, Vmax)
+    // the EV has its "Getriebe und Vmax" plate in the Werkbank before "Kühlung" (#160); combustion and hybrid get the
+    // same entry at the same place (the EV hides these plates), leading to the one Getriebe section on the chassis dyno (gearbox type, final drive, oil cooler, ratios, Vmax)
     const gearLink = document.createElement("section");
     gearLink.className = "plate plate--gearlink";
     gearLink.innerHTML = `<span class="screw screw--tl" aria-hidden="true"></span><span class="screw screw--tr" aria-hidden="true"></span><span class="screw screw--bl" aria-hidden="true"></span><span class="screw screw--br" aria-hidden="true"></span>
@@ -414,8 +411,8 @@ export class App {
       h.scrollIntoView({ block: "center" });
       h.focus({ preventScroll: true });
     });
-    this.bench.el.querySelector(".plate--tuning")?.after(gearLink);
-    this.gearLink = gearLink;
+    this.bench.plateBefore.set("cooling", gearLink);
+    this.bench.el.querySelector('.bench__plates > [data-group="cooling"]')?.before(gearLink);
 
     const stage = document.createElement("main");
     stage.className = "stage";
@@ -1009,6 +1006,8 @@ export class App {
       name = panel.selectCar(p.vehicleId, p.driveId)?.name ?? "";
       if (name) setOwnVehicleActive(false);
     }
+    // the tank of the last visit, if it was this vehicle (else full); the new instance started with another car
+    if (name) this.gearbox.restoreTank();
     // the route after the vehicle: loading a vehicle puts it back to the start of the route
     this.gearbox.environmentPanel.setRoute(p.route);
     this.gearbox.drivetrain.setPosition(0);
@@ -1049,12 +1048,12 @@ export class App {
 
   /** Stops the loop, removes all global listeners and silences the sound (tests, hot reload). */
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     this.bench.dispose();
     this.recorder.dispose();
     this.gearbox.trip.dispose();
     this.gearbox.disposeTank();
-    if (this.disposed) return;
-    this.disposed = true;
     this.unsubscribeSettings();
     this.wake.release();
     setBugContext(null);

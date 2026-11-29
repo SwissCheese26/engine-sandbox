@@ -49,6 +49,8 @@ let uid = 0;
 export class Workbench {
   readonly el: HTMLElement;
   private body: HTMLElement;
+  /** Plates of other panels placed before a group's plate on every rebuild (App: "Getriebe & Vmax" before "Kühlung"). */
+  readonly plateBefore = new Map<GroupId, HTMLElement>();
   private fuelInputs: HTMLInputElement[] = [];
   private notes: HTMLElement;
   private cfg: EngineConfig;
@@ -297,6 +299,8 @@ export class Workbench {
   private build() {
     this.body.replaceChildren();
     for (const g of GROUPS) {
+      const extra = this.plateBefore.get(g.id);
+      if (extra) this.body.append(extra);
       const fields = FIELDS.filter((f) => f.group === g.id && this.shows(f));
       if (fields.length === 0) continue;
       const plate = document.createElement("section");
