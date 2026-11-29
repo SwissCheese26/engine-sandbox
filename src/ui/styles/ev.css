@@ -377,6 +377,20 @@
     text-align: center;
     overflow-wrap: anywhere;
   }
+  /* a fixed line per part (#175): a value growing by a digit never re-wraps the caption, so the cluster keeps its
+     height and the page below it does not move while driving */
+  .ck-mini__cap,
+  .ck-mini__unit {
+    display: block;
+  }
+  .ck__trip :is(dt, dd) {
+    white-space: nowrap;
+  }
+  .ck__trip dd {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .ck__ev [data-ck="ev-mode"] {
     min-height: 44px;
   }

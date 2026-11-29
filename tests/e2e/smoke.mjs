@@ -27,6 +27,7 @@ import { swapChecks } from "./swap.mjs";
 import { hybridChecks } from "./hybrid.mjs";
 import { powerReadoutChecks } from "./power-readouts.mjs";
 import { newInstanceChecks } from "./new-instance.mjs";
+import { scrollStableChecks } from "./scroll-stable.mjs";
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -1119,6 +1120,8 @@ try {
   for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }]]) if (!skipped) await powerReadoutChecks({ browser, base, failures, errors, label, viewport });
   // Rauch/Dampf: burnout smoke in every cockpit design and the Prüfzelle (tests/e2e/smoke-fx.mjs)
   for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await smokeFxChecks({ browser, base, outDir, failures, errors, label, viewport });
+  // #175: the page does not scroll by itself on a phone while driving (tests/e2e/scroll-stable.mjs)
+  if (!skipped) await scrollStableChecks({ browser, base, failures, errors });
 } catch (e) {
   failures.push(`Ausnahme: ${e?.stack ?? e}`);
 } finally {

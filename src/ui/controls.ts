@@ -331,7 +331,8 @@ export class ControlPanel {
     track.addEventListener("pointerdown", (e) => {
       track.setPointerCapture?.(e.pointerId);
       fromPointer(e);
-      track.focus();
+      // the pedal sits in the sticky control bar: focusing it must not scroll the page to its in-flow place (#175)
+      track.focus({ preventScroll: true });
       e.preventDefault();
     });
     track.addEventListener("pointermove", (e) => {
