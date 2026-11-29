@@ -21,12 +21,14 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-11-29",
-    title: "Neues Auto aus dem Hauptmenü startet frisch, Leistungskurve für E-Auto und Hybrid, Getriebe in der Werkbank",
+    title: "Neues Auto aus dem Hauptmenü startet frisch, Leistungskurve für E-Auto und Hybrid, Getriebe in der Werkbank, Cockpit am Handy",
     items: [
       { kind: "behoben", text: "Jede Wahl im Start-Assistenten außer „Weiter wie zuletzt“ startet jetzt eine neue Sandbox: das gewählte Fahrzeug, der Antrieb und die Strecke, Tempo und Position bei null, Trip A zurückgesetzt. Vorher blieb manchmal das alte Auto stehen und rollte weiter. Einstellungen je Fahrzeug (Tuning, E-Tuner, Antrieb, Tank) bleiben gespeichert. „Weiter wie zuletzt“ macht wie bisher dort weiter, wo du aufgehört hast.", refs: [156, 171] },
       { kind: "behoben", text: "Der Linienschreiber mit der Leistungs- und Drehmomentkurve ist bei E-Autos und Hybriden wieder da, in der Prüfzelle und im Cockpit. Beim E-Auto zeigt der Messbogen die Volllastkurve der E-Motoren, beim Hybrid die des Verbrennungsmotors, jeweils mit der Spitzenleistung in PS.", refs: [168, 171] },
       { kind: "behoben", text: "Das Getriebe ist leichter zu finden: Die Werkbank hat für Verbrenner und Hybride die Platte „Getriebe & Vmax“, „Zum Getriebe“ führt zu Getriebeart, Achsübersetzung, Ölkühler, Gängen und Zugkraftdiagramm. Bei Hybriden war der Getriebe-Bereich vorher ganz ausgeblendet.", refs: [169, 171] },
       { kind: "geändert", text: "Die Blitz-Symbole sind weg. E-Autos stehen in den Listen unter „Elektro“, im Assistenten mit dem Hinweis „Elektro“.", refs: [170, 171] },
+      { kind: "behoben", text: "Der Tacho ist in jedem Cockpit-Design so hell wie der Drehzahlmesser. Auf dem Motorprüfstand war er gedimmt; dort steht er jetzt bei 0, das Mitteldisplay zeigt „Motorprüfstand: kein Tempo“.", refs: [172, 173] },
+      { kind: "behoben", text: "Das Design E-Tacho nutzt am Handy die ganze Breite und zeigt das Tempo, auch mit Verbrenner. Vorher stand alles in der linken Hälfte und unten wurde eine Box abgeschnitten. Bei der Sportlimousine passt die Reichweite unter der Tankanzeige wieder in die Breite.", refs: [172, 173] },
     ],
   },
   {
