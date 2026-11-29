@@ -20,6 +20,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-11-29",
+    title: "Neues Auto aus dem Hauptmenü startet frisch, Leistungskurve für E-Auto und Hybrid, Getriebe in der Werkbank",
+    items: [
+      { kind: "behoben", text: "Jede Wahl im Start-Assistenten außer „Weiter wie zuletzt“ startet jetzt eine neue Sandbox: das gewählte Fahrzeug, der Antrieb und die Strecke, Tempo und Position bei null, Trip A zurückgesetzt. Vorher blieb manchmal das alte Auto stehen und rollte weiter. Einstellungen je Fahrzeug (Tuning, E-Tuner, Antrieb, Tank) bleiben gespeichert. „Weiter wie zuletzt“ macht wie bisher dort weiter, wo du aufgehört hast.", refs: [156, 171] },
+      { kind: "behoben", text: "Der Linienschreiber mit der Leistungs- und Drehmomentkurve ist bei E-Autos und Hybriden wieder da, in der Prüfzelle und im Cockpit. Beim E-Auto zeigt der Messbogen die Volllastkurve der E-Motoren, beim Hybrid die des Verbrennungsmotors, jeweils mit der Spitzenleistung in PS.", refs: [168, 171] },
+      { kind: "behoben", text: "Das Getriebe ist leichter zu finden: Die Werkbank hat für Verbrenner und Hybride die Platte „Getriebe & Vmax“, „Zum Getriebe“ führt zu Getriebeart, Achsübersetzung, Ölkühler, Gängen und Zugkraftdiagramm. Bei Hybriden war der Getriebe-Bereich vorher ganz ausgeblendet.", refs: [169, 171] },
+      { kind: "geändert", text: "Die Blitz-Symbole sind weg. E-Autos stehen in den Listen unter „Elektro“, im Assistenten mit dem Hinweis „Elektro“.", refs: [170, 171] },
+    ],
+  },
+  {
     date: "2026-11-28",
     title: "Hybridantrieb, jeder Antrieb in jedes Fahrzeug, gleicher Aufbau für Verbrenner und E-Auto, Fahrzeugwahl aus dem Hauptmenü greift wieder",
     items: [
@@ -79,7 +89,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-11-21",
     title: "Elektroautos mit E-Tuner und E-Tacho, Zusatzinstrumente im Look jedes Cockpits, Druckluft, Retarder und AdBlue, Kurven mit Schräglage, Reifenqualm, aufgeräumter Rollenprüfstand, Einstellungen pro Fahrzeug und Getriebeölkühler",
     items: [
-      { kind: "neu", text: "Elektroautos: Tesla Model S Long Range, Model S Plaid, Model X Plaid, Model Y Performance, Lucid Air Sapphire, VW ID.3 und ID.4 GTX. Sie stehen mit ⚡ in der Fahrzeugliste und im Start-Assistenten. Statt Zündschlüssel und Starter gibt es „Ready“, die Motoren hängen ohne Kupplung und Gänge direkt an den Rädern.", refs: [108, 115] },
+      { kind: "neu", text: "Elektroautos: Tesla Model S Long Range, Model S Plaid, Model X Plaid, Model Y Performance, Lucid Air Sapphire, VW ID.3 und ID.4 GTX. Sie stehen unter „Elektro“ in der Fahrzeugliste und im Start-Assistenten. Statt Zündschlüssel und Starter gibt es „Ready“, die Motoren hängen ohne Kupplung und Gänge direkt an den Rädern.", refs: [108, 115] },
       { kind: "neu", text: "Echte E-Physik: Der Akku bricht unter Last ein, wird warm und nimmt voll oder kalt kaum Rekuperation an. Gas lupfen und leicht bremsen rekuperiert, Allradler verteilen die Kraft auf die Achse mit Grip. Fahrmodi Chill, Sport und Plaid.", refs: [108, 115] },
       { kind: "neu", text: "Jedes Cockpit-Design hat eine Elektro-Variante: Leistungsanzeige mit grüner Rekuperation statt Drehzahlmesser, Ladezustand statt Tank, Reichweite und Ready-Leuchte. Neu ist das Design „E-Tacho“ mit Ladezustand, Reichweite, kWh/100 km, Akkutemperatur und Fahrmodus. „Automatisch“ wählt es im Elektroauto.", refs: [108, 115] },
       { kind: "neu", text: "E-Tuner: Motoren (1 bis 4, vorn und hinten), Motorgröße, Wechselrichterstrom, Akku (kWh, Zelltyp, C-Rate, 400/800 V), Kühlung und Reifen, gespeichert je Fahrzeug. Live siehst du PS und kW, was begrenzt, 0–100 und Reichweite. Bis etwa 2800 PS, solange Akkustrom, Wechselrichter und Haftung mitspielen. „Auf Werkszustand zurücksetzen“ bringt den Serienzustand zurück.", refs: [108, 115] },
