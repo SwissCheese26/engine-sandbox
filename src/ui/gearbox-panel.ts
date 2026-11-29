@@ -10,7 +10,7 @@
 // Every own change is stored for the loaded vehicle only (vehicle-custom.ts).
 import { rangeText } from "./layouts/ev-logic.ts";
 import { TripPanel } from "./trip-panel.ts";
-import { Drivetrain, FuelTank, GEARBOXES, VEHICLES, SPEED_LIMIT_OPTIONS, isAutomaticType, isCommercialKind } from "../core/index.ts";
+import { Drivetrain, FuelTank, GEARBOXES, VEHICLES, SPEED_LIMIT_RANGE, isAutomaticType, isCommercialKind } from "../core/index.ts";
 import type { DrivetrainState, EngineConfig, EngineSummary, GearboxType } from "../core/index.ts";
 import { OIL_COOLER_LABEL, TANK_KEY, currentOilCooler, oilCoolerChoices, setOilCooler, type OilCooler } from "./vehicle-custom.ts";
 import { EnvironmentPanel, WarningLamps } from "./environment-panel.ts";
@@ -57,7 +57,8 @@ export class GearboxPanel {
   private vmaxEl: HTMLElement;
   private t100El: HTMLElement;
   private govCalcEl: HTMLElement;
-  private limitSel: HTMLSelectElement;
+  private limitSel: HTMLInputElement;
+  private limitOut: HTMLOutputElement;
   private vmaxNoteEl: HTMLElement;
   private govNoteEl: HTMLElement;
   private tyreNoteEl: HTMLElement;
@@ -149,10 +150,11 @@ export class GearboxPanel {
         <p class="gearbox__hint">Kürzer übersetzt zieht stärker und dreht früher in den Begrenzer, länger übersetzt bringt mehr Vmax, wenn die Leistung reicht. <span data-out="vehicle-hint"></span></p>
       </div>
       <div class="gearbox__vsetup" hidden>
-        <label class="gearbox__field"><span>Vmax-Begrenzer (Werk)</span>
-          <select data-control="speed-limit">${SPEED_LIMIT_OPTIONS
-            .map((v) => `<option value="${v ?? "off"}">aus (aufgehoben)</option>`).join("")}</select>
+        <label class="gearbox__field"><span>Vmax-Begrenzer</span>
+          <input type="range" min="${SPEED_LIMIT_RANGE.min}" step="${SPEED_LIMIT_RANGE.step}" data-control="speed-limit" aria-describedby="gb-limit-hint" />
+          <output class="num" data-out="speed-limit"></output>
         </label>
+        <p class="gearbox__hint" id="gb-limit-hint">Am rechten Anschlag aus: dann begrenzen Motordrehzahl oder Luftwiderstand.</p>
         <p class="gearbox__hint" data-out="governor-calc"></p>
       </div>
       <div class="gearbox__drive">
@@ -163,14 +165,14 @@ export class GearboxPanel {
           <button type="button" class="btn btn--small" data-control="shift-auto" hidden>Automatik (D)</button>
         </div>
         <p class="gearbox__keys">Gas <kbd>W</kbd>, Bremse <kbd>S</kbd></p>
-        <p class="gearbox__wheelie" data-out="wheelie" role="status" hidden>Wheelie! Anti-Wheelie regelt die Zugkraft.</p>
-        <p class="gearbox__wheelie" data-out="wheelspin" role="status" hidden>Räder drehen durch</p>
-        <p class="gearbox__wheelie" data-out="wheels-locked" role="status" hidden>Räder blockieren</p>
+        <p class="gearbox__wheelie keep-space" data-out="wheelie" role="status" hidden>Wheelie! Anti-Wheelie regelt die Zugkraft.</p>
+        <p class="gearbox__wheelie keep-space" data-out="wheelspin" role="status" hidden>Räder drehen durch</p>
+        <p class="gearbox__wheelie keep-space" data-out="wheels-locked" role="status" hidden>Räder blockieren</p>
       </div>
       <div class="gearbox__out">
       <dl class="gearbox__readouts">
         <div><dt>Tempo</dt><dd class="num"><span data-out="speed">0</span> <span data-unit="speed">km/h</span></dd></div>
-        <div><dt>Vmax gemessen</dt><dd class="num"><span data-out="vmax">0</span> <span data-unit="speed">km/h</span><small class="gearbox__vmax-note" hidden> (abgeregelt)</small></dd></div>
+        <div><dt>Vmax gemessen</dt><dd class="num"><span data-out="vmax">0</span> <span data-unit="speed">km/h</span><small class="gearbox__vmax-note keep-space" hidden> (abgeregelt)</small></dd></div>
         <div><dt data-out="sprint-label">0–100 km/h</dt><dd class="num"><span data-out="t100">–</span> s</dd></div>
         <div><dt>Getriebeöl</dt><dd class="num"><span data-out="gear-oil">–</span></dd></div>
         <div class="gearbox__tank"><dt>Reifen</dt><dd class="num"><span data-out="tyre-temp">–</span>
@@ -181,9 +183,9 @@ export class GearboxPanel {
       </dl>
       <div data-slot="trip"></div>
       <div class="gearbox__notes" aria-live="polite">
-        <p class="note note--info" data-out="governor" hidden>Abgeregelt: Der Vmax-Begrenzer nimmt das Gas zurück.</p>
-        <p class="note note--warning" data-out="tyre" hidden></p>
-        <p class="note note--warning" data-out="gearbox-oil" hidden></p>
+        <p class="note note--info keep-space" data-out="governor" hidden>Abgeregelt: Der Vmax-Begrenzer nimmt das Gas zurück.</p>
+        <p class="note note--warning keep-space" data-out="tyre" hidden></p>
+        <p class="note note--warning keep-space" data-out="gearbox-oil" hidden></p>
       </div>
       </div>`;
     this.el = el;
@@ -216,6 +218,7 @@ export class GearboxPanel {
     this.t100El = q("[data-out=t100]");
     this.govCalcEl = q("[data-out=governor-calc]");
     this.limitSel = q("[data-control=speed-limit]");
+    this.limitOut = q("[data-out=speed-limit]");
     this.vmaxNoteEl = q(".gearbox__vmax-note");
     this.govNoteEl = q("[data-out=governor]");
     this.tyreNoteEl = q("[data-out=tyre]");
@@ -283,11 +286,13 @@ export class GearboxPanel {
       this.syncSetup();
     });
     // the governor can be recoded at any time, also while driving (issue #32); stored per vehicle
-    this.limitSel.addEventListener("change", () => {
-      this.drivetrain.setSpeedLimit(this.limitSel.value === "off" ? null : Number(this.limitSel.value));
-      this.vehiclePanel.remember();
+    // the right end is "aus" (as the E-Tuner's limiter): then the rotor/engine speed or drag cap the car
+    this.limitSel.addEventListener("input", () => {
+      const v = Number(this.limitSel.value);
+      this.drivetrain.setSpeedLimit(v >= Number(this.limitSel.max) ? null : v);
       this.syncSetup();
     });
+    this.limitSel.addEventListener("change", () => this.vehiclePanel.remember());
     this.downBtn.addEventListener("click", () => this.drivetrain.shift(-1));
     this.upBtn.addEventListener("click", () => this.drivetrain.shift(1));
     this.autoBtn.addEventListener("click", () => this.drivetrain.setAutomatic());
@@ -299,9 +304,6 @@ export class GearboxPanel {
     const u = prefs().speed;
     this.el.querySelectorAll<HTMLElement>("[data-unit=speed]").forEach((n) => (n.textContent = u));
     this.el.querySelector<HTMLElement>("[data-out=sprint-label]")!.textContent = u === "mph" ? "0–60 mph" : "0–100 km/h";
-    for (const o of this.limitSel.options) {
-      if (o.value !== "off") o.textContent = `${fmt0(toUnit("speed", Number(o.value), u))} ${u}`;
-    }
     this.last.speed = this.last.vmax = this.last.t100 = this.last.oil = "";
     this.last.tyreRating = -1;
     this.syncSetup();
@@ -390,7 +392,13 @@ export class GearboxPanel {
     this.coolerRow.hidden = !choices.length;
     this.coolerSel.value = currentOilCooler(this.drivetrain);
     this.fdInput.value = String(s.finalDrive);
-    this.limitSel.value = s.speedLimitKmh === null ? "off" : String(s.speedLimitKmh);
+    // upper end: what the rotating parts allow (#174), at most SPEED_LIMIT_RANGE.max
+    const R = SPEED_LIMIT_RANGE;
+    const top = Math.max(R.min + R.step, Math.floor(Math.min(R.max, this.drivetrain.rpmVmaxKmh) / R.step) * R.step);
+    const gov = s.speedLimitKmh !== null && s.speedLimitKmh < top ? s.speedLimitKmh : null;
+    this.limitSel.max = String(top);
+    this.limitSel.value = String(gov ?? top);
+    this.limitOut.textContent = gov === null ? "aus" : this.spd(gov);
     this.fdOut.textContent = fmt1(s.finalDrive).replace(",0", ",00").replace(/,(\d)$/, ",$10");
     this.gears?.sync();
     const cvt = s.type === "cvt";
