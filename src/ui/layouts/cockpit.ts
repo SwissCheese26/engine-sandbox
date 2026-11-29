@@ -563,8 +563,8 @@ export class CockpitView implements LayoutView {
       const t = truck ? truckSpeedScale(u.speed) : speedoTicks(smax, u.speed);
       this.speedo.setScale({ min: 0, max: smax, major: t.major, minor: t.minor, caption: u.speed, stop: gov });
     }
+    // engine dyno: the speedometer rests at 0 with "–" and the "kein Tempo" note, drawn as bright as the rev counter (#172)
     const speed = vehicle ? toUnit("speed", ds.speedKmh, u.speed) : 0;
-    this.speedo.dimmed = !vehicle;
     // cruise control (green band up to the set speed, arrow) and limiter (orange arrow) on the scale
     const cc = vehicle ? ds.cruise : undefined;
     this.speedo.setMarks(

@@ -203,9 +203,6 @@
 .ck__scale input {
   width: 5.5em;
 }
-.ck.is-engine-dyno .ck__dial--speed .dial {
-  opacity: 0.55;
-}
 .ck__mfd {
   grid-area: mfd;
   display: grid;

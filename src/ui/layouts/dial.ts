@@ -80,7 +80,6 @@ export class Dial {
   /** Cruise set speed (green arc from the needle to it, arrow) and limiter (orange arrow), display units. */
   private marks: { cruise: number | null; limit: number | null } = { cruise: null, limit: null };
   private marksKey = "";
-  dimmed = false;
   /** Needle shape, bezel and numeral style of the cockpit design (#83); the default is the classic dial. */
   private theme: DialTheme;
 
@@ -386,7 +385,6 @@ export class Dial {
       ctx.fill();
     };
     ctx.save();
-    ctx.globalAlpha = this.dimmed ? 0.35 : 1;
     ctx.shadowColor = p.needle;
     ctx.shadowBlur = small ? 3 : 8;
     if (shape === "tip") {
