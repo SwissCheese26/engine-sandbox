@@ -80,6 +80,8 @@ export class App {
   private lastTankL = Number.NaN;
   private inputs = defaultInputs();
   private bench: Workbench;
+  /** Werkbank plate "Getriebe & Vmax" for combustion and hybrid: leads to the Getriebe section (#113). */
+  private gearLink!: HTMLElement;
   private schematic = new Schematic();
   private nameplate = new Nameplate();
   private gauges = new InstrumentPanel();
@@ -192,7 +194,7 @@ export class App {
   /**
    * Electric car loaded or unloaded (#108; detected from the drivetrain, so every way of loading a vehicle works):
    * swaps the simulator, the Ready button for key and starter, the EV instruments in the Prüfzelle and every cockpit
-   * design, and hides what makes no sense (cutaway engine, nameplate, curve recorder, Werkbank).
+   * design, and hides what makes no sense (cutaway engine, nameplate); the curve recorder shows the motors.
    */
   private syncDrive() {
     const ev = this.gearbox.drivetrain.ev;
@@ -238,9 +240,13 @@ export class App {
     this.console.setElectric(on);
     this.gauges.setElectric(ev as EvConfig | null);
     this.gearbox.el.dataset.drive = on ? "ev" : "ice";
+    this.gearbox.el.toggleAttribute("data-hybrid", !!hyNow);
+    this.gearLink.hidden = on && !hyNow;
     this.info.setElectricVmax(ev ? evRpmVmaxKmh(ev as EvConfig, this.gearbox.drivetrain.vehicle.wheelRadiusM) : null);
     for (const v of this.views.values()) if (v instanceof CockpitView) v.setElectric(ev as EvConfig | null, hyNow);
     this.gauges.setHybrid(!!hyNow, !!hyNow?.plugIn);
+    // the curve recorder stays for every drive (#51): an electric car's motors, a hybrid's combustion engine
+    this.recorder.setElectric(evNow && !hyNow ? (evNow as EvConfig) : null, cur?.name ?? "Elektroantrieb");
     this.toasts.clear();
   }
 
@@ -390,6 +396,26 @@ export class App {
       },
       { signal: this.abort.signal },
     );
+    // the EV has its "Getriebe und Vmax" plate in the Werkbank (#160); combustion and hybrid get the same entry, which
+    // leads to the one Getriebe section on the chassis dyno (gearbox type, final drive, oil cooler, ratios, Vmax)
+    const gearLink = document.createElement("section");
+    gearLink.className = "plate plate--gearlink";
+    gearLink.innerHTML = `<span class="screw screw--tl" aria-hidden="true"></span><span class="screw screw--tr" aria-hidden="true"></span><span class="screw screw--bl" aria-hidden="true"></span><span class="screw screw--br" aria-hidden="true"></span>
+      <h3 class="plate__title">Getriebe &amp; Vmax</h3>
+      <p class="plate__effect">Getriebeart, Achsübersetzung, Ölkühler, Gänge und Zugkraftdiagramm mit Vmax stellst du am Rollenprüfstand ein.</p>
+      <a class="btn btn--small" href="#getriebe" data-action="show-gears">Zum Getriebe</a>`;
+    // a link, not a button: the Werkbank disables its buttons while the engine runs, the gearbox stays reachable
+    gearLink.querySelector("a")!.addEventListener("click", (e) => {
+      e.preventDefault();
+      this.setMode("vehicle");
+      if (cell.classList.contains("bench-open")) setOpen(false);
+      const h = this.gearbox.gears.el.querySelector<HTMLElement>(".vehicle__title")!;
+      h.tabIndex = -1;
+      h.scrollIntoView({ block: "center" });
+      h.focus({ preventScroll: true });
+    });
+    this.bench.el.querySelector(".plate--tuning")?.after(gearLink);
+    this.gearLink = gearLink;
 
     const stage = document.createElement("main");
     stage.className = "stage";
@@ -819,8 +845,8 @@ export class App {
         this.gauges.update(s, dt, this.systems.batteryV, tripL100);
         this.schematic.update(s, dt);
       }
-      // the recorder is shown and drawn in every view
-      this.recorder.update(s, dt);
+      // the recorder is shown and drawn in every view; a hybrid's shows its combustion engine (sheet = its curve)
+      this.recorder.update(this.hyCfg ? this.sim.state : s, dt);
       this.console.update(s);
       // "Tank leer" only when the engine dies of it (running → stopped with an empty tank), latched until it runs
       const tankEmpty = this.inputs.dynoMode === "vehicle" && this.gearbox.drivetrain.tank.empty;

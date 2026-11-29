@@ -1,8 +1,9 @@
 // Linienschreiber: a paper strip that runs while the engine runs. Three pens write rpm, torque and
 // power live. "Volllastkurve messen" prints the full-load diagram (dynoSweep) onto the measuring
-// sheet; earlier runs stay on the sheet, faded, for comparison.
-import { dynoSweep } from "../core/index.ts";
-import type { DynoPoint, EngineConfig, EngineState, EngineSummary } from "../core/index.ts";
+// sheet; earlier runs stay on the sheet, faded, for comparison. An electric car (#108) writes its motors instead
+// (evSweep); a hybrid writes its combustion engine (App feeds the engine's state).
+import { dynoSweep, evRefRatio, evSystemPowerKw, motorMaxTorque } from "../core/index.ts";
+import type { DynoPoint, EngineConfig, EngineState, EngineSummary, EvConfig } from "../core/index.ts";
 import { fitCanvas, reducedMotion, tokens } from "./canvas.ts";
 import { fmt, niceCeil, tickStep } from "./format.ts";
 import { getSettings, prefs, setSettings, type Settings } from "./settings.ts";
@@ -30,14 +31,32 @@ export interface Run {
   peakPower: DynoPoint;
 }
 
-export function makeRun(cfg: EngineConfig, points: DynoPoint[]): Run {
+/**
+ * Full-load curve of an electric drive at its reference shaft, as EvSimulator.step reflects it: Σ T_max,i(n_i) ·
+ * ratio_i / ref with n_i = n · ratio_i / ref (docs/research/electric.md §2.1, §4.1), power capped at the battery-
+ * limited system power (evSystemPowerKw, §3.3).
+ */
+export function evSweep(ev: EvConfig): DynoPoint[] {
+  const ref = evRefRatio(ev);
+  const top = Math.max(...ev.motors.map((m) => (m.maxRpm * ref) / m.ratio));
+  const pSys = evSystemPowerKw(ev);
+  const pts: DynoPoint[] = [];
+  for (let n = 100; n < top; n += 100) {
+    const w = (n * Math.PI) / 30;
+    const t = Math.min(ev.motors.reduce((a, m) => a + (motorMaxTorque(m, (n * m.ratio) / ref) * m.ratio) / ref, 0), (pSys * 1000) / w);
+    pts.push({ rpm: n, torqueNm: t, powerKw: (t * w) / 1000, boostBar: 0, bsfcGkWh: Number.NaN, lambda: Number.NaN, egtC: Number.NaN, peakPressureBar: Number.NaN });
+  }
+  return pts;
+}
+
+export function makeRun(label: string, points: DynoPoint[]): Run {
   let pt = points[0]!;
   let pp = points[0]!;
   for (const p of points) {
     if (p.torqueNm > pt.torqueNm) pt = p;
     if (p.powerKw > pp.powerKw) pp = p;
   }
-  return { label: cfg.name, points, peakTorque: pt, peakPower: pp };
+  return { label, points, peakTorque: pt, peakPower: pp };
 }
 
 export class Recorder {
@@ -60,6 +79,8 @@ export class Recorder {
   /** Printing progress 0 … 1 of the newest run. */
   private print = 1;
   private cfg: EngineConfig | null = null;
+  /** Electric car: its motors' full-load curve replaces the bench engine's. */
+  private ev: { label: string; points: DynoPoint[] } | null = null;
   private live: { rpm: number; tq: number; pw: number } = { rpm: 0, tq: 0, pw: 0 };
   private onMeasure: ((auto: boolean) => void) | null = null;
 
@@ -124,7 +145,17 @@ export class Recorder {
     this.cfg = cfg;
     this.sum = sum;
     if (this.autoBox.checked) this.scheduleAuto();
-    this.limitRpm = Math.min(cfg.revLimitRpm, sum.safeMaxRpm);
+    this.rescale();
+  }
+
+  /** Electric car loaded (curve of its motors) or unloaded (null: the bench engine again). */
+  setElectric(ev: EvConfig | null, label: string) {
+    this.ev = ev ? { label, points: evSweep(ev) } : null;
+    // the automatic curve of the other drive does not belong on this sheet; measured runs stay for comparison
+    this.runs = this.runs.filter((r) => !r.auto);
+    this.clearBtn.disabled = this.runs.length === 0;
+    this.renderLegend();
+    if (this.autoBox.checked) this.scheduleAuto();
     this.rescale();
   }
 
@@ -133,10 +164,13 @@ export class Recorder {
     const cfg = this.cfg;
     const sum = this.sum;
     if (!cfg || !sum) return;
-    // Scales fit the current engine but never shrink below earlier runs on the sheet.
-    let tq = sum.peakTorqueNm;
-    let pw = sum.peakPowerKw;
-    let rpm = cfg.revLimitRpm;
+    // Scales fit the current engine (or electric drive) but never shrink below earlier runs on the sheet.
+    const evPts = this.ev?.points;
+    const evRun = evPts?.length ? makeRun("", evPts) : null;
+    this.limitRpm = evRun ? evPts![evPts!.length - 1]!.rpm : Math.min(cfg.revLimitRpm, sum.safeMaxRpm);
+    let tq = evRun ? evRun.peakTorque.torqueNm : sum.peakTorqueNm;
+    let pw = evRun ? evRun.peakPower.powerKw : sum.peakPowerKw;
+    let rpm = evRun ? this.limitRpm : cfg.revLimitRpm;
     for (const r of this.runs) {
       tq = Math.max(tq, r.peakTorque.torqueNm);
       pw = Math.max(pw, r.peakPower.powerKw);
@@ -170,11 +204,11 @@ export class Recorder {
 
   measure(auto = false) {
     if (!this.cfg) return;
-    const pts = dynoSweep(this.cfg, { fromRpm: 1000, toRpm: this.cfg.revLimitRpm, stepRpm: 100 }).filter(
+    const pts = this.ev?.points ?? dynoSweep(this.cfg, { fromRpm: 1000, toRpm: this.cfg.revLimitRpm, stepRpm: 100 }).filter(
       (p) => Number.isFinite(p.torqueNm) && Number.isFinite(p.powerKw),
     );
     if (pts.length < 2) return;
-    const run = makeRun(this.cfg, pts);
+    const run = makeRun(this.ev?.label ?? this.cfg.name, pts);
     if (auto) {
       run.auto = true;
       this.runs = this.runs.filter((r) => !r.auto);
