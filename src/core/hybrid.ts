@@ -301,7 +301,9 @@ export class HybridSimulator extends EvSimulator {
       dcKw = (rest > 0 ? -rest * GEN_EFFICIENCY : -rest / GEN_EFFICIENCY) / 1000;
     } else if (geared && coupled && nCoupled <= lim) {
       // above the limiter in top gear the engine cuts (no torque through a locked clutch)
-      refNm = tE / belt;
+      // reflected to the reference shaft (F = T·i·η / r, vehicle.md §6): motor 0 need not be the reference motor once
+      // the E-Tuner adds axle motors (#174), so not simply tE / belt
+      refNm = (tE * ratio) / shaft.ratio;
       toWheelW = (tE * ratio * eta * v) / r;
     }
     const fE = (refNm * shaft.ratio * eta) / r;

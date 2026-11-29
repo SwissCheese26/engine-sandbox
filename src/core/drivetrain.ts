@@ -39,7 +39,7 @@ import { GEARBOX_HYST_K, GEARBOX_THERMAL, GEARBOX_WARM_C, gearboxDragPenalty, ge
 import { dynoSweep } from "./dyno.ts";
 import { AUTO_HOLD_MAX_KMH, HOLD_RELEASE_PEDAL, autoHoldEngages } from "./parking-brake.ts";
 import type { ConverterSpec } from "./converter.ts";
-import { evRefRatio } from "./electric.ts";
+import { evRefRatio, evRpmVmaxKmh } from "./electric.ts";
 import type { ConverterCoupling, EvConfig, EngineConfig, HybridConfig, EngineState, EngineSummary, SimInputs, VehicleCoupling, VehicleParams } from "./types.ts";
 
 export type GearboxType = "manual" | "dsg" | "cvt" | "sequential" | "automatic";
@@ -399,8 +399,11 @@ export interface DriveSpec {
   extraKg?: number;
 }
 
-/** Governor presets in km/h, null = off. Default 250 km/h (German manufacturers' voluntary agreement) [S]. */
-export const SPEED_LIMIT_OPTIONS: readonly (number | null)[] = [null, 80, 85, 90, 100, 180, 210, 250, 270, 300];
+/**
+ * Vmax governor range in km/h (null = off; trucks 80/85/90 km/h, EU 2002/85/EC [S]); the slider ends at the vehicle's
+ * rpm limit, at most `max` (#174). Default 250 km/h (German manufacturers' voluntary agreement) [S].
+ */
+export const SPEED_LIMIT_RANGE = { min: 80, max: 500, step: 5 } as const;
 export const DEFAULT_SPEED_LIMIT_KMH = 250;
 /** Tyre speed rating W (ETRTO / ECE-R 30): 270 km/h. Since #22 the fitted tyre's index is in state.tyreRatingKmh. */
 export const TYRE_RATING_W_KMH = 270;
@@ -558,6 +561,23 @@ export class Drivetrain {
 
   get state(): DrivetrainState {
     return this.st;
+  }
+
+  /**
+   * Top speed the rotating parts allow, km/h (the Vmax limiter's upper end, #174): an EV's and a power-split/series
+   * hybrid's rotor speed; a combustion car's and a p2/mild hybrid's engine rev limit (and the motor on its crank) in
+   * the longest gear, v = n·2π·r / (60·i) (vehicle.md §6, hybrid.md §2).
+   */
+  get rpmVmaxKmh(): number {
+    const ev = this.evCfg;
+    const hy = this.hyCfg;
+    const r = this.vehicle.wheelRadiusM;
+    if (ev && (!hy || (hy.topology !== "p2" && hy.topology !== "mild"))) return evRpmVmaxKmh(ev, r);
+    const belt = hy?.topology === "mild" ? (hy.beltRatio ?? 2.8) : 1;
+    const crank = Math.min(this.cfg.revLimitRpm, ev?.motors[0] ? ev.motors[0].maxRpm / belt : Infinity);
+    // hybrid: the engine-side gearbox (hybrid.ts gearRatio); the drivetrain's own spec is the motors' reduction
+    const top = hy ? Math.min(...(hy.ratios ?? [1])) * (hy.finalDrive ?? 3.5) : Math.min(...this.spec.ratios) * this.st.finalDrive;
+    return (crank / top) * (Math.PI / 30) * r * 3.6;
   }
 
   setEngine(cfg: EngineConfig, summary: EngineSummary) {

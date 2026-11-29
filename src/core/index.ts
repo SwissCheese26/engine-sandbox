@@ -28,7 +28,7 @@ export function defaultInputs(): SimInputs {
   };
 }
 export {
-  Drivetrain, DEFAULT_VEHICLE, GEARBOXES, theoreticalVmax, SPEED_LIMIT_OPTIONS, DEFAULT_SPEED_LIMIT_KMH, TYRE_RATING_W_KMH,
+  Drivetrain, DEFAULT_VEHICLE, GEARBOXES, theoreticalVmax, SPEED_LIMIT_RANGE, DEFAULT_SPEED_LIMIT_KMH, TYRE_RATING_W_KMH,
 } from "./drivetrain.ts";
 export type { DrivetrainState, GearboxType } from "./drivetrain.ts";
 // motorcycles (issue #25)
@@ -41,7 +41,7 @@ export type { CarSetup, DriveSpec, GearboxSpec } from "./drivetrain.ts";
 export { GEAR_COUNT_MAX, GEAR_COUNT_MIN, GEAR_RATIO_MAX, GEAR_RATIO_MIN, gradedRatios, isAutomaticType, validateRatios } from "./drivetrain.ts";
 export { converterCapacity, converterK, converterTorqueRatio, converterTorques } from "./converter.ts";
 export type { ConverterSpec } from "./converter.ts";
-export { drivingResistanceN, tractionCurves } from "./traction.ts";
+export { drivingResistanceN, powerVmaxKmh, tractionCurves } from "./traction.ts";
 export type { TractionEnv, TractionGear, TractionPoint, TractionResult, TractionSetup, TractionVerdict } from "./traction.ts";
 // commercial vehicles (issue #31)
 export { BUS_AUTOMATIC, TRUCK_AMT, isCommercialKind, isMotorcycleKind } from "./drivetrain.ts";
