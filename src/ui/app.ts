@@ -192,7 +192,7 @@ export class App {
   /**
    * Electric car loaded or unloaded (#108; detected from the drivetrain, so every way of loading a vehicle works):
    * swaps the simulator, the Ready button for key and starter, the EV instruments in the Prüfzelle and every cockpit
-   * design, and hides what makes no sense (cutaway engine, nameplate, curve recorder, Werkbank).
+   * design, and hides what makes no sense (cutaway engine, nameplate); the curve recorder shows the motors.
    */
   private syncDrive() {
     const ev = this.gearbox.drivetrain.ev;
@@ -238,9 +238,12 @@ export class App {
     this.console.setElectric(on);
     this.gauges.setElectric(ev as EvConfig | null);
     this.gearbox.el.dataset.drive = on ? "ev" : "ice";
+    this.gearbox.el.toggleAttribute("data-hybrid", !!hyNow);
     this.info.setElectricVmax(ev ? evRpmVmaxKmh(ev as EvConfig, this.gearbox.drivetrain.vehicle.wheelRadiusM) : null);
     for (const v of this.views.values()) if (v instanceof CockpitView) v.setElectric(ev as EvConfig | null, hyNow);
     this.gauges.setHybrid(!!hyNow, !!hyNow?.plugIn);
+    // the curve recorder stays for every drive (#51): an electric car's motors, a hybrid's combustion engine
+    this.recorder.setElectric(evNow && !hyNow ? (evNow as EvConfig) : null, cur?.name ?? "Elektroantrieb");
     this.toasts.clear();
   }
 
@@ -390,6 +393,26 @@ export class App {
       },
       { signal: this.abort.signal },
     );
+    // the EV has its "Getriebe und Vmax" plate in the Werkbank before "Kühlung" (#160); combustion and hybrid get the
+    // same entry at the same place (the EV hides these plates), leading to the one Getriebe section on the chassis dyno (gearbox type, final drive, oil cooler, ratios, Vmax)
+    const gearLink = document.createElement("section");
+    gearLink.className = "plate plate--gearlink";
+    gearLink.innerHTML = `<span class="screw screw--tl" aria-hidden="true"></span><span class="screw screw--tr" aria-hidden="true"></span><span class="screw screw--bl" aria-hidden="true"></span><span class="screw screw--br" aria-hidden="true"></span>
+      <h3 class="plate__title">Getriebe &amp; Vmax</h3>
+      <p class="plate__effect">Getriebeart, Achsübersetzung, Ölkühler, Gänge und Zugkraftdiagramm mit Vmax stellst du am Rollenprüfstand ein.</p>
+      <a class="btn btn--small" href="#getriebe" data-action="show-gears">Zum Getriebe</a>`;
+    // a link, not a button: the Werkbank disables its buttons while the engine runs, the gearbox stays reachable
+    gearLink.querySelector("a")!.addEventListener("click", (e) => {
+      e.preventDefault();
+      this.setMode("vehicle");
+      if (cell.classList.contains("bench-open")) setOpen(false);
+      const h = this.gearbox.gears.el.querySelector<HTMLElement>(".vehicle__title")!;
+      h.tabIndex = -1;
+      h.scrollIntoView({ block: "center" });
+      h.focus({ preventScroll: true });
+    });
+    this.bench.plateBefore.set("cooling", gearLink);
+    this.bench.el.querySelector('.bench__plates > [data-group="cooling"]')?.before(gearLink);
 
     const stage = document.createElement("main");
     stage.className = "stage";
@@ -819,8 +842,8 @@ export class App {
         this.gauges.update(s, dt, this.systems.batteryV, tripL100);
         this.schematic.update(s, dt);
       }
-      // the recorder is shown and drawn in every view
-      this.recorder.update(s, dt);
+      // the recorder is shown and drawn in every view; a hybrid's shows its combustion engine (sheet = its curve)
+      this.recorder.update(this.hyCfg ? this.sim.state : s, dt);
       this.console.update(s);
       // "Tank leer" only when the engine dies of it (running → stopped with an empty tank), latched until it runs
       const tankEmpty = this.inputs.dynoMode === "vehicle" && this.gearbox.drivetrain.tank.empty;
@@ -953,11 +976,14 @@ export class App {
   }
 
   /**
-   * The guided start in the main menu (#93): vehicle kind, vehicle (+ its engine), route. Applied on mount/resume;
-   * nothing pending ("Weiter wie zuletzt") leaves the sandbox as it was.
+   * The guided start in the main menu (#93): vehicle kind, vehicle (+ its engine), route. Applied once to a new App
+   * (Shell, #156); "Weiter wie zuletzt" resumes the old App without a setup.
    */
   applyPendingSetup(p: PendingSetup | null = takePendingSetup()) {
     if (!p) return;
+    // a new sandbox instance (#156): Trip A starts at zero, the odometer "Gesamt" keeps counting
+    this.gearbox.trip.computer.resetTripA();
+    this.gearbox.trip.save();
     // no rolling guard: pause() froze the loop mid-roll, so the speed is stale, and the setup is already consumed
     // (takePendingSetup) - dropping it here would silently keep the old car (#156). Loading a vehicle resets the run.
     if (p.kind === "engine" || !p.route) {
@@ -980,6 +1006,8 @@ export class App {
       name = panel.selectCar(p.vehicleId, p.driveId)?.name ?? "";
       if (name) setOwnVehicleActive(false);
     }
+    // the tank of the last visit, if it was this vehicle (else full); the new instance started with another car
+    if (name) this.gearbox.restoreTank();
     // the route after the vehicle: loading a vehicle puts it back to the start of the route
     this.gearbox.environmentPanel.setRoute(p.route);
     this.gearbox.drivetrain.setPosition(0);
@@ -1003,7 +1031,6 @@ export class App {
   resume() {
     if (!this.paused || this.disposed) return;
     this.paused = false;
-    this.applyPendingSetup();
     if (this.soundStarted) {
       void this.sound.resume();
       this.sound.setVolume(this.console.muted ? 0 : this.console.volumeLevel);
@@ -1021,12 +1048,12 @@ export class App {
 
   /** Stops the loop, removes all global listeners and silences the sound (tests, hot reload). */
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     this.bench.dispose();
     this.recorder.dispose();
     this.gearbox.trip.dispose();
     this.gearbox.disposeTank();
-    if (this.disposed) return;
-    this.disposed = true;
     this.unsubscribeSettings();
     this.wake.release();
     setBugContext(null);

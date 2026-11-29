@@ -1,5 +1,5 @@
 /* Electric cars (#108): Ready button, EV variant of every cockpit design, the E-Tacho design, the Elektro-Platte, and
-   what an electric car hides in the Prüfzelle (cutaway engine, nameplate, curve recorder, Werkbank, gearbox controls). */
+   what an electric car hides in the Prüfzelle (cutaway engine, nameplate, Werkbank, gearbox controls). */
 
 /* ── console: Ready replaces ignition key and starter ─────────────────── */
 .readybtn {
@@ -57,8 +57,8 @@
   outline-offset: 3px;
 }
 
-/* ── Prüfzelle: no engine cutaway, nameplate or ICE curve recorder for an EV ── */
-.cell[data-drive="ev"] :is(.stage__engine, .recorder) {
+/* ── Prüfzelle: no engine cutaway or nameplate for an EV (the curve recorder stays and shows the motors) ── */
+.cell[data-drive="ev"] .stage__engine {
   display: none;
 }
 .instruments [hidden] {
@@ -213,7 +213,9 @@
 }
 
 /* ── Getriebe-Pult: single-speed reduction, no gearbox, shift buttons, tank ── */
-.gearbox[data-drive="ev"] :is(label:has([data-control="gearbox"]), label:has([data-control="final-drive"]), .gearbox__shift, .gearbox__keys, .gearbox__tank, .gearbox__range, .gearbox__hint, .gearbox__calc, .gears),
+/* a hybrid (#157) keeps its engine gearbox: the Getriebe plate stays (gearbox type, final drive, ratios) */
+.gearbox[data-drive="ev"]:not([data-hybrid]) :is(label:has([data-control="gearbox"]), label:has([data-control="final-drive"]), .gears),
+.gearbox[data-drive="ev"] :is(.gearbox__shift, .gearbox__keys, .gearbox__tank, .gearbox__range, .gearbox__hint, .gearbox__calc),
 .gearbox[data-drive="ev"] .gearbox__readouts div:has([data-out="gear-oil"]),
 .gearbox[data-drive="ev"] .vehicle__num:has([data-field="tank"]) {
   display: none;

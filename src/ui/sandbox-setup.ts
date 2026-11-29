@@ -410,6 +410,11 @@ export function setPendingSetup(p: PendingSetup | null) {
   pending = p;
 }
 
+/** A wizard choice is waiting: the shell starts a new sandbox instance for it (#156). */
+export function hasPendingSetup(): boolean {
+  return pending !== null;
+}
+
 /** The setup chosen in the menu, once (the sandbox takes it when it is shown). */
 export function takePendingSetup(): PendingSetup | null {
   const p = pending;

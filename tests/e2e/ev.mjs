@@ -1,4 +1,4 @@
-// E2E for electric cars (#108), run from smoke.mjs. Guided start: Auto → ⚡ Tesla Model S Plaid → eben → Losfahren;
+// E2E for electric cars (#108), run from smoke.mjs. Guided start: Auto → Tesla Model S Plaid → eben → Losfahren;
 // the Prüfzelle shows the EV instruments (no cutaway, no ignition key / starter, Ready instead); Ready, full throttle:
 // the power meter shows hundreds of kW and the state of charge drops. Then every cockpit design with the EV loaded
 // (Arthur's rule: each design has an EV variant): power meter in kW instead of the rev counter, SoC instead of the
@@ -24,14 +24,14 @@ export async function evChecks({ browser, base, outDir, failures, errors, label,
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem("pruefzelle.settings", JSON.stringify({ shiftPad: "on" })); });
   await page.reload({ waitUntil: "load" });
 
-  // guided start: the Plaid is in the Auto list with its ⚡ badge, battery instead of a tank
+  // guided start: the Plaid is in the Auto list with its "Elektro" badge, battery instead of a tank
   await page.click('a.door[href="#sandbox"]');
   await page.waitForSelector(".wizard[open] [data-step='1']:not([hidden])");
   await page.click('.wizard [data-kind="car"]');
   if (await page.isVisible('.wizard[open] [data-step="1"]:not([hidden])')) await page.click('.wizard [data-nav="next"]');
   await page.waitForSelector('.wizard__vehicle:has(input[value="ev-tesla-model-s-plaid"])');
   const card = await page.textContent('.wizard__vehicle:has(input[value="ev-tesla-model-s-plaid"])');
-  if (!/⚡/.test(card ?? "") || !/Akku 100 kWh/.test(card ?? "") || !/1\.020 PS/.test(card ?? "")) fail(`Assistent: Plaid ohne ⚡/Akku/PS („${card?.replace(/\s+/g, " ").trim()}“)`);
+  if (!/Elektro/.test(card ?? "") || !/Akku 100 kWh/.test(card ?? "") || !/1\.020 PS/.test(card ?? "")) fail(`Assistent: Plaid ohne Elektro/Akku/PS („${card?.replace(/\s+/g, " ").trim()}“)`);
   await page.click('.wizard__vehicle:has(input[value="ev-tesla-model-s-plaid"])');
   await page.screenshot({ path: join(outDir, `smoke-${label}-ev-wizard.png`) });
   await page.click('.wizard [data-nav="next"]');

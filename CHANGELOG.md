@@ -4,6 +4,18 @@ Alle sichtbaren Änderungen an der Prüfzelle, neueste zuerst. Aufbau nach [Keep
 
 _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `bun scripts/changelog.ts` ausführen._
 
+## 2026-11-29 – Neues Auto aus dem Hauptmenü startet frisch, Leistungskurve für E-Auto und Hybrid, Getriebe in der Werkbank
+
+### Geändert
+
+- Die Blitz-Symbole sind weg. E-Autos stehen in den Listen unter „Elektro“, im Assistenten mit dem Hinweis „Elektro“. ([#170](https://github.com/SwissCheese26/engine-sandbox/issues/170), [#171](https://github.com/SwissCheese26/engine-sandbox/issues/171))
+
+### Behoben
+
+- Jede Wahl im Start-Assistenten außer „Weiter wie zuletzt“ startet jetzt eine neue Sandbox: das gewählte Fahrzeug, der Antrieb und die Strecke, Tempo und Position bei null, Trip A zurückgesetzt. Vorher blieb manchmal das alte Auto stehen und rollte weiter. Einstellungen je Fahrzeug (Tuning, E-Tuner, Antrieb, Tank) bleiben gespeichert. „Weiter wie zuletzt“ macht wie bisher dort weiter, wo du aufgehört hast. ([#156](https://github.com/SwissCheese26/engine-sandbox/issues/156), [#171](https://github.com/SwissCheese26/engine-sandbox/issues/171))
+- Der Linienschreiber mit der Leistungs- und Drehmomentkurve ist bei E-Autos und Hybriden wieder da, in der Prüfzelle und im Cockpit. Beim E-Auto zeigt der Messbogen die Volllastkurve der E-Motoren, beim Hybrid die des Verbrennungsmotors, jeweils mit der Spitzenleistung in PS. ([#168](https://github.com/SwissCheese26/engine-sandbox/issues/168), [#171](https://github.com/SwissCheese26/engine-sandbox/issues/171))
+- Das Getriebe ist leichter zu finden: Die Werkbank hat für Verbrenner und Hybride die Platte „Getriebe & Vmax“, „Zum Getriebe“ führt zu Getriebeart, Achsübersetzung, Ölkühler, Gängen und Zugkraftdiagramm. Bei Hybriden war der Getriebe-Bereich vorher ganz ausgeblendet. ([#169](https://github.com/SwissCheese26/engine-sandbox/issues/169), [#171](https://github.com/SwissCheese26/engine-sandbox/issues/171))
+
 ## 2026-11-28 – Hybridantrieb, jeder Antrieb in jedes Fahrzeug, gleicher Aufbau für Verbrenner und E-Auto, Fahrzeugwahl aus dem Hauptmenü greift wieder
 
 ### Neu
@@ -72,7 +84,7 @@ _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `
 
 ### Neu
 
-- Elektroautos: Tesla Model S Long Range, Model S Plaid, Model X Plaid, Model Y Performance, Lucid Air Sapphire, VW ID.3 und ID.4 GTX. Sie stehen mit ⚡ in der Fahrzeugliste und im Start-Assistenten. Statt Zündschlüssel und Starter gibt es „Ready“, die Motoren hängen ohne Kupplung und Gänge direkt an den Rädern. ([#108](https://github.com/SwissCheese26/engine-sandbox/issues/108), [#115](https://github.com/SwissCheese26/engine-sandbox/issues/115))
+- Elektroautos: Tesla Model S Long Range, Model S Plaid, Model X Plaid, Model Y Performance, Lucid Air Sapphire, VW ID.3 und ID.4 GTX. Sie stehen unter „Elektro“ in der Fahrzeugliste und im Start-Assistenten. Statt Zündschlüssel und Starter gibt es „Ready“, die Motoren hängen ohne Kupplung und Gänge direkt an den Rädern. ([#108](https://github.com/SwissCheese26/engine-sandbox/issues/108), [#115](https://github.com/SwissCheese26/engine-sandbox/issues/115))
 - Echte E-Physik: Der Akku bricht unter Last ein, wird warm und nimmt voll oder kalt kaum Rekuperation an. Gas lupfen und leicht bremsen rekuperiert, Allradler verteilen die Kraft auf die Achse mit Grip. Fahrmodi Chill, Sport und Plaid. ([#108](https://github.com/SwissCheese26/engine-sandbox/issues/108), [#115](https://github.com/SwissCheese26/engine-sandbox/issues/115))
 - Jedes Cockpit-Design hat eine Elektro-Variante: Leistungsanzeige mit grüner Rekuperation statt Drehzahlmesser, Ladezustand statt Tank, Reichweite und Ready-Leuchte. Neu ist das Design „E-Tacho“ mit Ladezustand, Reichweite, kWh/100 km, Akkutemperatur und Fahrmodus. „Automatisch“ wählt es im Elektroauto. ([#108](https://github.com/SwissCheese26/engine-sandbox/issues/108), [#115](https://github.com/SwissCheese26/engine-sandbox/issues/115))
 - E-Tuner: Motoren (1 bis 4, vorn und hinten), Motorgröße, Wechselrichterstrom, Akku (kWh, Zelltyp, C-Rate, 400/800 V), Kühlung und Reifen, gespeichert je Fahrzeug. Live siehst du PS und kW, was begrenzt, 0–100 und Reichweite. Bis etwa 2800 PS, solange Akkustrom, Wechselrichter und Haftung mitspielen. „Auf Werkszustand zurücksetzen“ bringt den Serienzustand zurück. ([#108](https://github.com/SwissCheese26/engine-sandbox/issues/108), [#115](https://github.com/SwissCheese26/engine-sandbox/issues/115))

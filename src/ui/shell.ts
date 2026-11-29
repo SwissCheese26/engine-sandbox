@@ -1,9 +1,10 @@
 // Game shell (#42, stage 1): main menu, settings and the sandbox as screens behind a hash router.
 // The sandbox (App) is mounted the first time it is entered and only paused when it is left (loop stopped,
-// keys ignored, sound muted), so the engine, the measured runs and the bench survive a visit to the menu.
+// keys ignored, sound muted), so "Weiter wie zuletzt" resumes it as it was. A new wizard choice mounts a new App (#156).
 import { App, mountApp } from "./app.ts";
 import { EngineBuilderScreen } from "./engine-builder.ts";
 import { MainMenu } from "./menu.ts";
+import { hasPendingSetup } from "./sandbox-setup.ts";
 import { TITLES, hrefOf, isTypingTarget, parseRoute, type Route } from "./router.ts";
 import { SettingsScreen } from "./settings-screen.ts";
 
@@ -71,6 +72,12 @@ export class Shell {
     document.title = TITLES[route];
     document.documentElement.dataset.screen = route;
     if (route === "sandbox") {
+      // every wizard choice but "Weiter wie zuletzt" starts a new sandbox instance (#156): the old App (loop, sound,
+      // listeners, run state) is disposed, per-vehicle settings come back from storage
+      if (this.app && hasPendingSetup()) {
+        this.app.dispose();
+        this.app = null;
+      }
       if (!this.app) this.app = mountApp(this.sandboxRoot);
       else this.app.resume();
     }
