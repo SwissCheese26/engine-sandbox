@@ -66,7 +66,7 @@ export function driveOptionsHtml(factoryLabel: string | null = "Werksantrieb"): 
     group("Eigene Motoren", loadMyEngines().map((e) => opt(e.id, e.name))),
     // shortcut: own vehicles (wizard, factoryLabel null) get no hybrid drive yet – their setup has no hybrid path
     factoryLabel === null ? "" : group("Hybrid", [opt("mild", "48-V-Mildhybrid mit dem eigenen Motor"), opt("rex", "Range Extender: eigener Motor lädt, E-Antrieb (i3-Klasse)"), ...HY_CARS().map((c) => opt(`hy:${c.id}`, `Hybrid: ${c.name}`))]),
-    group("Elektro ⚡", EV_CARS().flatMap((c) => [opt(`ev:${c.id}`, `⚡ ${c.name}`), ...(loadEvTuning(c) ? [opt(`evt:${c.id}`, `⚡ ${c.name} (E-Tuner)`)] : [])])),
+    group("Elektro", EV_CARS().flatMap((c) => [opt(`ev:${c.id}`, `Elektro: ${c.name}`), ...(loadEvTuning(c) ? [opt(`evt:${c.id}`, `Elektro: ${c.name} (E-Tuner)`)] : [])])),
     group("Diesel", lib((e) => cat(e) === "car" && e.config.fuel === "diesel")),
     group("Benziner", lib((e) => cat(e) === "car" && e.config.fuel === "petrol")),
     group("Lkw & Bus", lib((e) => cat(e) === "commercial")),
