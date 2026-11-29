@@ -953,11 +953,14 @@ export class App {
   }
 
   /**
-   * The guided start in the main menu (#93): vehicle kind, vehicle (+ its engine), route. Applied on mount/resume;
-   * nothing pending ("Weiter wie zuletzt") leaves the sandbox as it was.
+   * The guided start in the main menu (#93): vehicle kind, vehicle (+ its engine), route. Applied once to a new App
+   * (Shell, #156); "Weiter wie zuletzt" resumes the old App without a setup.
    */
   applyPendingSetup(p: PendingSetup | null = takePendingSetup()) {
     if (!p) return;
+    // a new sandbox instance (#156): Trip A starts at zero, the odometer "Gesamt" keeps counting
+    this.gearbox.trip.computer.resetTripA();
+    this.gearbox.trip.save();
     // no rolling guard: pause() froze the loop mid-roll, so the speed is stale, and the setup is already consumed
     // (takePendingSetup) - dropping it here would silently keep the old car (#156). Loading a vehicle resets the run.
     if (p.kind === "engine" || !p.route) {
@@ -1003,7 +1006,6 @@ export class App {
   resume() {
     if (!this.paused || this.disposed) return;
     this.paused = false;
-    this.applyPendingSetup();
     if (this.soundStarted) {
       void this.sound.resume();
       this.sound.setVolume(this.console.muted ? 0 : this.console.volumeLevel);

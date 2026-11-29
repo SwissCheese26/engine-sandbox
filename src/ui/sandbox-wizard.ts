@@ -1,6 +1,6 @@
 // Guided start of the Sandbox (#93), replaces "Wähle eine Strecke" (#48 follow-up). Opens when the Sandbox door in
 // the main menu is chosen and leads through 1 Fahrzeugart · 2 Fahrzeug · 3 Strecke · 4 Los geht's. The result is
-// handed to the sandbox (App) as a pending setup (sandbox-setup.ts); the App applies it on mount/resume.
+// handed to the sandbox (App) as a pending setup (sandbox-setup.ts); a new App applies it on mount (#156).
 // "Weiter wie zuletzt" on step 1 goes straight in with everything as it was.
 import { TERRAIN_LABELS, formatTyreSize, parseTyreSize, terrainSamples } from "../core/index.ts";
 import type { DriveLayout, GearboxType, Terrain } from "../core/index.ts";
@@ -51,7 +51,7 @@ const KIND_ICON: Record<SetupKind, string> = {
 };
 
 const KIND_TEXT: Record<SetupKind, string> = {
-  car: "Kleinwagen, Limousine, Sportwagen, Geländewagen, Elektroautos ⚡.",
+  car: "Kleinwagen, Limousine, Sportwagen, Geländewagen, Elektroautos.",
   commercial: "Sattelzug 40 t und Stadtbus.",
   bike: "Superbikes, Naked Bikes, Tourer.",
   custom: "Motor, Getriebe, Antrieb, Reifen, Gewicht und Luftwiderstand selbst festlegen.",
@@ -386,7 +386,7 @@ export class SandboxWizard {
         l.className = "wizard__vehicle";
         l.innerHTML = `
           <input type="radio" name="vehicle" value="${c.id}" ${c.id === this.vehicleId ? "checked" : ""} />
-          <span class="wizard__vname">${c.name}${c.setup.ev ? ' <span class="wizard__badge" title="Elektroauto">⚡ Elektro</span>' : ""} <small>${c.years}</small></span>
+          <span class="wizard__vname">${c.name}${c.setup.ev ? ' <span class="wizard__badge" title="Elektroauto">Elektro</span>' : ""} <small>${c.years}</small></span>
           <span class="wizard__vfacts num">${fmtDe(f.ps)} PS · ${fmtDe(f.kg)} kg · ${f.drive} · ${f.gearbox} · ${f.packKwh !== undefined ? `Akku ${fmtDe(f.packKwh)} kWh` : `Tank ${fmtDe(f.tankL, f.tankL % 1 ? 1 : 0)} l`}</span>`;
         l.querySelector("input")!.addEventListener("change", () => (this.vehicleId = c.id));
         list.append(l);
