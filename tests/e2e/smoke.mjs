@@ -25,6 +25,7 @@ import { smokeFxChecks } from "./smoke-fx.mjs";
 import { swapChecks } from "./swap.mjs";
 import { hybridChecks } from "./hybrid.mjs";
 import { powerReadoutChecks } from "./power-readouts.mjs";
+import { newInstanceChecks } from "./new-instance.mjs";
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -1103,6 +1104,8 @@ try {
   for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await rangeChecks({ browser, base, outDir, failures, errors, label, viewport });
   // #156: drive car A, menu, pick car B, Losfahren (tests/e2e/resume-setup.mjs)
   if (!skipped) await resumeSetupChecks({ browser, base, failures, errors, label: "desktop", viewport: { width: 1440, height: 900 } });
+  // #156 new sandbox instance per wizard choice, curve recorder for every drive, Getriebe reachable (#168, #169)
+  for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }]]) if (!skipped) await newInstanceChecks({ browser, base, outDir, failures, errors, label, viewport });
   // car-style cockpit designs (skins) at the smallest phone width and on desktop (tests/e2e/car-designs.mjs)
   for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await carDesignChecks({ browser, base, outDir, failures, errors, label, viewport });
   // Antriebstausch (#154): uniform control bar for both drives in every view, Tesla drive in the Citaro, V8 in the Model S
