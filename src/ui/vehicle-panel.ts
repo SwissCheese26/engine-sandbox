@@ -3,9 +3,10 @@
 // Getriebe-Pult; loading a ready-made car also asks the app to load its engine (onLoadCar).
 // Own changes stay with the vehicle they were made on (vehicle-custom.ts): a library car stays that car ("angepasst")
 // and gets its changes back when it is loaded again; "Auf Werkszustand zurücksetzen" forgets them.
-import { DEFAULT_SPEED_LIMIT_KMH, SPEED_INDEX, TYRE_TYPES, VEHICLES, frontAxleShare, isCommercialKind, isMotorcycleKind, speedRatingKmh } from "../core/index.ts";
+import { DEFAULT_SPEED_LIMIT_KMH, SPEED_INDEX, TYRE_TYPES, VEHICLES, frontAxleShare, isCommercialKind, isMotorcycleKind, tyreRatedKmh } from "../core/index.ts";
 import type { CarSetup, Drivetrain, DriveLayout, SpeedIndex, TyreSetup, TyreType, VehicleKind, VehicleParams } from "../core/index.ts";
 import { captureCustom, forgetDriveParts, loadVehicle, saveCustom, setupSig, vehicleKey } from "./vehicle-custom.ts";
+import { attachPicker, carItem, groupsHtml, pickGroups, type PickClass, type Picker } from "./pick-list.ts";
 import { carWithDrive, driveOptionsHtml, forgetVehicle, loadDriveChoice, saveDriveChoice } from "./drive-choice.ts";
 import { VEHICLE_LIBRARY, type LibraryCar } from "../data/vehicle-library.ts";
 import { prefs } from "./settings.ts";
@@ -44,6 +45,7 @@ const FIELDS: NumField[] = [
 export class VehiclePanel {
   readonly el: HTMLElement;
   private carSel: HTMLSelectElement;
+  private drivePick!: Picker;
   private kindSel: HTMLSelectElement;
   private resetBtn: HTMLButtonElement;
   private customOut: HTMLElement;
@@ -107,16 +109,7 @@ export class VehiclePanel {
       </label>
       <div class="vehicle__car">
         <label class="gearbox__field"><span>Fertiges Fahrzeug</span>
-          <select data-control="car">
-            <option value="">– eigenes Fahrzeug –</option>
-            ${([["Autos", "car"], ["Hybrid", "hybrid"], ["Elektro", "ev"], ["Lkw & Busse", "commercial"], ["Motorräder", "bike"]] as const).map(([label, group]) => `<optgroup label="${label}">${VEHICLE_LIBRARY
-              .filter((c) => {
-                const k = c.setup.kind ?? "car";
-                // electric cars (#108) in their own group
-                return group === (c.setup.hybrid ? "hybrid" : c.setup.ev ? "ev" : isMotorcycleKind(k) ? "bike" : isCommercialKind(k) ? "commercial" : "car");
-              })
-              .map((c) => `<option value="${c.id}">${c.name}</option>`).join("")}</optgroup>`).join("")}
-          </select>
+          <select data-control="car"></select>
         </label>
         <button type="button" class="btn btn--small" data-control="load-car">Laden</button>
       </div>
@@ -161,6 +154,11 @@ export class VehiclePanel {
     const q = <T extends Element>(s: string) => el.querySelector<T>(s)!;
     this.carSel = q("[data-control=car]");
     this.driveSel = q("[data-control=drive]");
+    // search + class tabs + brand groups on both lists (#153)
+    const ALL: PickClass[] = ["car", "commercial", "bike", "ev", "hybrid"];
+    const carItems = VEHICLE_LIBRARY.map((c) => carItem(c));
+    attachPicker(this.carSel, (qs, cl) => `<option value="">– eigenes Fahrzeug –</option>${groupsHtml(pickGroups(carItems, qs, cl))}`, { classes: ALL, keep: true });
+    this.drivePick = attachPicker(this.driveSel, (qs, cl) => driveOptionsHtml("Werksantrieb", qs, cl), { classes: ALL, keep: true });
     this.fillDrives();
     // own engines may have been added in the Engine Builder, an E-Tuner setup since the last look
     this.driveSel.addEventListener("focus", () => this.fillDrives());
@@ -285,8 +283,8 @@ export class VehiclePanel {
 
   /** Options of the Antrieb select (own engines and E-Tuner setups change while the page is open). */
   private fillDrives() {
-    this.driveSel.innerHTML = driveOptionsHtml();
-    this.driveSel.value = this.driveId;
+    if ([...this.driveSel.options].some((o) => o.value === this.driveId)) this.driveSel.value = this.driveId;
+    this.drivePick.refresh();
     if (this.driveSel.value !== this.driveId) this.driveSel.value = "";
   }
 
@@ -460,7 +458,7 @@ export class VehiclePanel {
     this.tyreSel.value = t.type;
     this.sizePicker.setValue(t.size, tyreClassOf(this.drivetrain.kind));
     this.indexSel.value = t.speedIndex;
-    this.tyreOut.textContent = `Reifenfreigabe bis ${t.speedIndex === "(Y)" ? `über ${spd(300)}` : spd(speedRatingKmh(t.speedIndex))}.`;
+    this.tyreOut.textContent = `Reifenfreigabe bis ${t.speedIndex === "(Y)" && !t.ratedKmh ? `über ${spd(300)}` : spd(tyreRatedKmh(t))}.`;
     this.lastTemp = "";
     this.updateTyreHint();
     this.setLocked(this.moving);

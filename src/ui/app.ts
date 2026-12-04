@@ -499,6 +499,14 @@ export class App {
       this.announce("E-Tuner: Werkszustand.");
       return true;
     };
+    this.evBench.getTyre = () => this.gearbox.drivetrain.tyre;
+    this.evBench.setTyre = (t) => {
+      if (this.gearbox.drivetrain.state.speedKmh > 0.5) return false;
+      this.gearbox.drivetrain.setTyre(t);
+      this.gearbox.vehiclePanel.sync();
+      this.gearbox.vehiclePanel.remember();
+      return true;
+    };
     this.evBench.onTune = (t, massKg) => {
       const d = this.gearbox.drivetrain;
       if (d.state.speedKmh > 0.5) return false;

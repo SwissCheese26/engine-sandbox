@@ -116,7 +116,7 @@ export function parseCustom(raw: unknown): VehicleCustom | null {
   const size = t?.size as Record<string, unknown> | undefined;
   if (t && typeof t.type === "string" && t.type in TYRE_TYPES && typeof t.speedIndex === "string" && t.speedIndex in SPEED_INDEX && size
     && inRange(size.widthMm, TYRE_RANGE.widthMm) && inRange(size.aspectPct, TYRE_RANGE.aspectPct) && inRange(size.rimInch, TYRE_RANGE.rimInch)) {
-    out.tyre = { type: t.type, speedIndex: t.speedIndex, size: { widthMm: size.widthMm, aspectPct: size.aspectPct, rimInch: size.rimInch } } as TyreSetup;
+    out.tyre = { type: t.type, speedIndex: t.speedIndex, size: { widthMm: size.widthMm, aspectPct: size.aspectPct, rimInch: size.rimInch }, ...(t.speedIndex === "(Y)" && inRange(t.ratedKmh, [300, 600]) ? { ratedKmh: t.ratedKmh } : {}) } as TyreSetup;
   }
   const b = r.body as Record<string, unknown> | undefined;
   if (b && typeof b === "object") {
@@ -274,7 +274,7 @@ export function captureCustom(d: Drivetrain, sig?: string): VehicleCustom {
     gearbox: s.type,
     ...(s.type !== "cvt" ? { ratios: { type: s.type, ratios: [...d.gearbox.ratios] } } : {}),
     finalDrive: s.finalDrive,
-    tyre: { type: d.tyre.type, speedIndex: d.tyre.speedIndex, size: { ...d.tyre.size } },
+    tyre: { type: d.tyre.type, speedIndex: d.tyre.speedIndex, size: { ...d.tyre.size }, ...(d.tyre.ratedKmh ? { ratedKmh: d.tyre.ratedKmh } : {}) },
     body,
     tankL: d.tank.capacityL,
     speedLimitKmh: s.speedLimitKmh,

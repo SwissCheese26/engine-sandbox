@@ -13,6 +13,7 @@ import { getSettings, setSettings } from "./settings.ts";
 import { TyreSizePicker } from "./tyre-size-picker.ts";
 import { findMyEngine } from "./my-engines.ts";
 import { driveOptionsHtml } from "./drive-choice.ts";
+import { attachPicker, carItem, pickGroups, type Picker } from "./pick-list.ts";
 
 /** "+ Neues erstellen" in a library list: the own-vehicle form starts with the matching base type. */
 const BASE_OF_KIND: Partial<Record<SetupKind, CustomBase>> = { car: "car", commercial: "truck", bike: "bike" };
@@ -107,6 +108,8 @@ export class SandboxWizard {
   private route: Terrain = "static";
   /** Engine from the Engine Builder (#72) that replaces the vehicle's engine in this run. */
   private engineId: string | null = null;
+  private enginePick?: Picker;
+  private vehicleQuery = "";
   private q = <T extends Element>(s: string) => this.el.querySelector<T>(s)!;
 
   constructor() {
@@ -136,6 +139,7 @@ export class SandboxWizard {
         <section class="wizard__step" data-step="2" aria-labelledby="wiz-h2" hidden>
           <h2 id="wiz-h2" class="wizard__title" tabindex="-1">Fahrzeug wählen</h2>
           <p class="wizard__lead" data-out="vehicle-lead"></p>
+          <div class="pick" data-out="vsearch"><input type="search" class="pick__q" data-out="vq" placeholder="Suchen: Name, Marke, Modell, Motor" aria-label="Suchen nach Name, Marke, Modell oder Motor" /></div>
           <fieldset class="wizard__vlist" data-out="vehicles"><legend class="sr-only">Fahrzeug</legend></fieldset>
           <div class="wizard__vmore" data-out="vehicles-more">
             <p class="wizard__more">Weitere folgen …</p>
@@ -212,6 +216,10 @@ export class SandboxWizard {
     this.q("[data-out=tyre-field]").prepend(this.tyrePicker.el);
     this.q<HTMLSelectElement>("[data-control=tyre-width]").dataset.c = "tyre";
     this.tyrePicker.onChange = () => this.markError("tyre", "");
+    this.q<HTMLInputElement>("[data-out=vq]").addEventListener("input", (e) => {
+      this.vehicleQuery = (e.target as HTMLInputElement).value;
+      this.renderVehicles();
+    });
     this.q("[data-action=create-own]").addEventListener("click", () => this.createOwn());
 
     d.querySelectorAll<HTMLButtonElement>("[data-kind]").forEach((b) => b.addEventListener("click", () => this.pickKind(b.dataset.kind as SetupKind)));
@@ -368,6 +376,7 @@ export class SandboxWizard {
     const lead = this.q("[data-out=vehicle-lead]");
     const isCustom = k === "custom";
     list.hidden = isCustom;
+    this.q<HTMLElement>("[data-out=vsearch]").hidden = isCustom || !(k === "car" || k === "commercial" || k === "bike");
     custom.hidden = !isCustom;
     const more = this.q<HTMLElement>("[data-out=vehicles-more]");
     more.hidden = isCustom || !k || !BASE_OF_KIND[k];
@@ -376,22 +385,33 @@ export class SandboxWizard {
     lead.textContent = isCustom
       ? "Startwerte passen zum Fahrzeugtyp. Der Motor kommt aus der Bibliothek."
       : this.engineName ? `Statt des Serienmotors fährt dein Motor „${this.engineName}“.` : "Der passende Serienmotor wird gleich mitgeladen.";
-    list.querySelectorAll("label").forEach((l) => l.remove());
+    list.querySelectorAll("label, .wizard__brand").forEach((l) => l.remove());
     if (k === "car" || k === "commercial" || k === "bike") {
-      const cars = vehiclesOf(k);
-      if (!this.vehicleId) this.vehicleId = cars[0]?.id ?? "";
-      for (const c of cars) {
-        const f = vehicleFacts(c);
-        const l = document.createElement("label");
-        l.className = "wizard__vehicle";
-        l.innerHTML = `
-          <input type="radio" name="vehicle" value="${c.id}" ${c.id === this.vehicleId ? "checked" : ""} />
-          <span class="wizard__vname">${c.name}${c.setup.ev ? ' <span class="wizard__badge" title="Elektroauto">Elektro</span>' : ""} <small>${c.years}</small></span>
-          <span class="wizard__vfacts num">${fmtDe(f.ps)} PS · ${fmtDe(f.kg)} kg · ${f.drive} · ${f.gearbox} · ${f.packKwh !== undefined ? `Akku ${fmtDe(f.packKwh)} kWh` : `Tank ${fmtDe(f.tankL, f.tankL % 1 ? 1 : 0)} l`}</span>`;
-        l.querySelector("input")!.addEventListener("change", () => (this.vehicleId = c.id));
-        list.append(l);
+      const all = vehiclesOf(k);
+      if (!this.vehicleId) this.vehicleId = all[0]?.id ?? "";
+      // search + brand headings A–Z (#153)
+      const byId = new Map(all.map((c) => [c.id, c]));
+      const groups = pickGroups(all.map((c) => carItem(c)), this.vehicleQuery);
+      for (const g of groups) {
+        const h = document.createElement("p");
+        h.className = "wizard__brand";
+        h.textContent = g.label;
+        list.append(h);
+        for (const it of g.items) this.appendVehicle(list, byId.get(it.id)!);
       }
     }
+  }
+
+  private appendVehicle(list: HTMLElement, c: ReturnType<typeof vehiclesOf>[number]) {
+    const f = vehicleFacts(c);
+    const l = document.createElement("label");
+    l.className = "wizard__vehicle";
+    l.innerHTML = `
+      <input type="radio" name="vehicle" value="${c.id}" ${c.id === this.vehicleId ? "checked" : ""} />
+      <span class="wizard__vname">${c.name}${c.setup.ev ? ' <span class="wizard__badge" title="Elektroauto">Elektro</span>' : ""} <small>${c.years}</small></span>
+      <span class="wizard__vfacts num">${fmtDe(f.ps)} PS · ${fmtDe(f.kg)} kg · ${f.drive} · ${f.gearbox} · ${f.packKwh !== undefined ? `Akku ${fmtDe(f.packKwh)} kWh` : `Tank ${fmtDe(f.tankL, f.tankL % 1 ? 1 : 0)} l`}</span>`;
+    l.querySelector("input")!.addEventListener("change", () => (this.vehicleId = c.id));
+    list.append(l);
   }
 
   private fillCustom(c: CustomVehicle) {
@@ -414,8 +434,9 @@ export class SandboxWizard {
     sel("gearbox").value = c.gearbox;
     // Antrieb (#154): own engines (#72), electric drives and every library engine fit every vehicle type
     const engines = sel("engineId");
-    engines.innerHTML = driveOptionsHtml(null);
     engines.value = this.engineId ?? c.engineId;
+    this.enginePick ??= attachPicker(engines, (qs, cl) => driveOptionsHtml(null, qs, cl), { classes: ["car", "commercial", "bike", "ev"], keep: true });
+    this.enginePick.refresh();
     if (!engines.value) engines.value = c.engineId;
     // an electric drive brings its reduction and battery: gearbox and tank do not apply
     const evOnly = () => {

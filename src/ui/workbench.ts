@@ -3,6 +3,7 @@
 import { validateConfig } from "../core/index.ts";
 import type { EngineConfig, FuelKind, Warning } from "../core/index.ts";
 import { defaultConfig } from "../data/presets.ts";
+import { attachPicker, engineItem, groupsHtml, pickGroups, type PickItem } from "./pick-list.ts";
 import { ENGINE_LIBRARY, libraryConfig } from "../data/engine-library.ts";
 import type { LibraryEngine } from "../data/engine-library.ts";
 import { STAGE_LABELS, applyTuningStage, tuningWarnings } from "../data/tuning.ts";
@@ -101,7 +102,7 @@ export class Workbench {
         <button type="button" class="btn btn--small" data-action="preset">Grundausstattung laden</button>
       </div>
       <label class="bench__library"><span>Serienmotor laden</span>
-        <select data-action="library"><option value="">Motor wählen …</option><optgroup label="Eigene Motoren" data-out="my-engines" hidden></optgroup>${([["Diesel", (e: LibraryEngine) => (e.category ?? "car") === "car" && e.config.fuel === "diesel"], ["Benziner", (e: LibraryEngine) => (e.category ?? "car") === "car" && e.config.fuel === "petrol"], ["Lkw & Bus", (e: LibraryEngine) => e.category === "commercial"], ["Motorrad", (e: LibraryEngine) => e.category === "motorcycle"]] as const).map(([label, pick]) => `<optgroup label="${label}">${ENGINE_LIBRARY.filter(pick).map((e) => `<option value="${e.config.id}">${e.config.name}${e.cars ? ` – ${e.cars}` : ""}</option>`).join("")}</optgroup>`).join("")}</select>
+        <select data-action="library"></select>
       </label>
       <p class="bench__libinfo" hidden></p>
       <p class="bench__lock" role="status" aria-live="polite" hidden>Zum Umbauen Motor abstellen: Zündung aus<span class="kbd-only"> mit <kbd>I</kbd></span>.</p>
@@ -118,12 +119,9 @@ export class Workbench {
     const lib = head.querySelector<HTMLSelectElement>('[data-action="library"]')!;
     const libInfo = head.querySelector<HTMLElement>(".bench__libinfo")!;
     // own engines from the Engine Builder (#72): refreshed whenever they change
-    const mine = head.querySelector<HTMLElement>('[data-out="my-engines"]')!;
-    const fillMine = () => {
-      const list = loadMyEngines();
-      mine.replaceChildren(...list.map((m) => Object.assign(document.createElement("option"), { value: m.id, textContent: m.name })));
-      mine.hidden = list.length === 0;
-    };
+    const libItems = ENGINE_LIBRARY.map(engineItem);
+    const pick = attachPicker(lib, (q, c) => `<option value="">Motor wählen …</option>${groupsHtml(pickGroups([...loadMyEngines().map((m): PickItem => ({ id: m.id, label: m.name, brand: "", cls: "car", mine: true })), ...libItems], q, c, "Eigene Motoren"))}`, { classes: ["car", "commercial", "bike"] });
+    const fillMine = () => pick.refresh();
     fillMine();
     // the embedded bench (Engine Builder) shows no engine selection: nothing to keep in sync
     if (!opts.embedded) this.unsubscribeMine = onMyEnginesChange(fillMine);

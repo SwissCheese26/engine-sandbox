@@ -118,6 +118,8 @@ export interface TyreSetup {
   type: TyreType;
   size: TyreSize;
   speedIndex: SpeedIndex;
+  /** "(Y)" only: limit set by the car maker, km/h (issue #150); default SPEED_INDEX["(Y)"]. */
+  ratedKmh?: number;
 }
 
 export const DEFAULT_TYRE: TyreSetup = { type: "standard", size: { widthMm: 225, aspectPct: 45, rimInch: 17 }, speedIndex: "W" };
@@ -147,6 +149,11 @@ export function parseTyreSize(text: string): TyreSize | null {
 
 export function speedRatingKmh(index: SpeedIndex): number {
   return SPEED_INDEX[index];
+}
+
+/** Rated speed of a fitted tyre: its index, for "(Y)" the maker's limit if set (ECE-R 30: (Y) is above 300 km/h). */
+export function tyreRatedKmh(t: Pick<TyreSetup, "speedIndex" | "ratedKmh">): number {
+  return t.speedIndex === "(Y)" && t.ratedKmh ? Math.max(t.ratedKmh, SPEED_INDEX["(Y)"]) : SPEED_INDEX[t.speedIndex];
 }
 
 /**
