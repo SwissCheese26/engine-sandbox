@@ -3,10 +3,12 @@
 // is stored in the settings (ckGauges, ckGaugeStyle, ckTuneBar). Values and scales come from extras-logic.ts.
 // The look follows the cockpit design: dial designs draw the pods in their DialTheme and tokens, screen designs
 // (digital, head-up, Renn-Dash, motorcycle) show them as their own tiles or segment bars (gaugeDisplay, designs.ts).
-import { GEARBOX_THERMAL, gearboxThermalKind, systemFactor, type EngineConfig, type EngineSummary, type GearboxThermalSpec } from "../../core/index.ts";
+import { GEARBOX_THERMAL, evSystemPowerKw, gearboxThermalKind, systemFactor, type EngineConfig, type EngineSummary, type GearboxThermalSpec } from "../../core/index.ts";
 import { getSettings, prefs, setSettings } from "../settings.ts";
 import { Dial, type DialScale } from "./dial.ts";
-import { GAUGE_IDS, GAUGE_LABEL, GAUGE_SHORT, dialTheme, gaugeDisplay, gaugeStyleHint, type CockpitDesignId, type GaugeId } from "./designs.ts";
+import { GAUGE_IDS, GAUGE_LABEL, GAUGE_SHORT, dialTheme, gaugeDisplay, gaugeStyleHint, isFieldId, type CockpitDesignId, type GaugeId } from "./designs.ts";
+import { fmt } from "../format.ts";
+import { l100Now } from "./fields-logic.ts";
 import { gaugeAvailable, gaugeFraction, gaugeScale, gaugeUnavailableHint, gaugeUnit, gaugeValue, toggleGauge, tuneItems, type GaugeContext } from "./extras-logic.ts";
 import { systemReadings } from "./systems-logic.ts";
 import { formatField, type FieldInputs } from "./fields-logic.ts";
@@ -45,6 +47,9 @@ export class CockpitExtras {
   private hint: HTMLElement;
   /** Board-net factor of the vehicle (24 V trucks/buses = 2) for the voltmeter scale (#83). */
   private sys: 1 | 2 = 1;
+  /** Peak powers of the drive for the power gauges (#179); `evKey` tracks the electric config they come from. */
+  private peaks = { iceKw: 100, eKw: 0 };
+  private evKey: object | null = null;
 
   constructor() {
     const el = document.createElement("div");
@@ -119,6 +124,7 @@ export class CockpitExtras {
     this.cfg = cfg;
     this.summary = summary;
     this.turbo = summary.limits.boostMaxBar > 0;
+    this.peaks.iceKw = summary.peakPowerKw;
     this.syncUnits();
   }
 
@@ -127,7 +133,7 @@ export class CockpitExtras {
     if (!this.cfg || !this.summary) return;
     const u = prefs();
     for (const p of this.pods) {
-      const g = gaugeScale(p.id, this.summary.limits, this.cfg.fuel, u, this.gear ?? undefined, this.sys);
+      const g = gaugeScale(p.id, this.summary.limits, this.cfg.fuel, u, this.gear ?? undefined, this.sys, this.peaks);
       const unit = gaugeUnit(p.id, u);
       p.scale = { ...g, caption: unit, ends: true };
       p.dial.setScale(p.scale);
@@ -177,11 +183,20 @@ export class CockpitExtras {
     }
     // hottest zone of the tyre: #144 hot zone or the tread heated by slip in a burnout (#149)
     const tyreCarcassC = vehicle ? d.state.tyreHotC ?? d.state.tyreCarcassC ?? Number.NaN : Number.NaN;
-    const avail: GaugeContext = { turbo: this.turbo, gearOil: this.gearOil, tyre: vehicle, ...r.has };
+    // drive (#179): engine and/or electric motors; the electric power scale follows the loaded motors
+    const ev = d.ev;
+    if (ev !== this.evKey) {
+      this.evKey = ev;
+      this.peaks.eKw = ev ? evSystemPowerKw(ev) : 0;
+      this.syncUnits();
+    }
+    const hy = s.hybrid;
+    const engine = !ev || !!d.hybrid;
+    const avail: GaugeContext = { turbo: this.turbo, gearOil: this.gearOil, tyre: vehicle, ...r.has, engine, electric: !!ev };
     // which pods are shown, the style and the tuning bar: only touched when the choice changes
     const shown = gaugeDisplay(this.design, st.ckGaugeStyle);
     const round = shown === "round";
-    const key = `${st.ckGauges.join(",")}|${shown}|${st.ckTuneBar}|${this.turbo}|${this.gearOil}|${vehicle}|${Object.values(r.has).join("")}`;
+    const key = `${st.ckGauges.join(",")}|${shown}|${st.ckTuneBar}|${this.turbo}|${this.gearOil}|${vehicle}|${Object.values(r.has).join("")}|${engine}|${!!ev}`;
     if (key !== this.shownKey) {
       this.shownKey = key;
       this.el.dataset.gstyle = shown;
@@ -201,17 +216,24 @@ export class CockpitExtras {
       this.el.classList.toggle("has-pods", this.pods.some((p) => !p.wrap.hidden));
       this.el.querySelectorAll<HTMLInputElement>('input[name="ck-gstyle"]').forEach((r) => (r.checked = r.value === st.ckGaugeStyle));
       this.el.querySelector<HTMLInputElement>("[data-control=ck-tune]")!.checked = st.ckTuneBar;
-      this.tune.hidden = !st.ckTuneBar;
+      this.tune.hidden = !st.ckTuneBar || !engine;
       this.tuneKey = "";
       for (const p of this.pods) if (!p.wrap.hidden) p.dial.draw(true);
     }
     const fi = { coolantC: s.coolantC, oilC: s.oilC, oilPressureBar: s.oilPressureBar, boostBar: s.boostBar, egtC: s.egtC, lambda: s.lambda, running: s.running, gearboxOilC, gearboxOilWarn: vehicle && !!d.state.gearboxOilWarn, tyreCarcassC, tyreWarn: vehicle && !!d.state.tyreWarn, tyreFailed: vehicle && !!d.state.tyreFailed, ...r } as unknown as FieldInputs;
-    const gi = { boostBar: s.boostBar, oilPressureBar: s.oilPressureBar, oilC: s.oilC, lambda: s.lambda, egtC: s.egtC, gearboxOilC, tyreCarcassC, ...r };
+    const kmh = vehicle ? d.state.speedKmh : 0;
+    const gi = {
+      boostBar: s.boostBar, oilPressureBar: s.oilPressureBar, oilC: s.oilC, lambda: s.lambda, egtC: s.egtC, gearboxOilC, tyreCarcassC, ...r,
+      icePowerKw: hy ? hy.engineKw : ev ? Number.NaN : Math.max(0, s.powerKw), ePowerKw: s.ev?.motorKw ?? Number.NaN,
+      fuelL100: l100Now(hy ? hy.fuelLh : s.fuelFlowLh, kmh), eKwh100: s.ev?.kwhPer100 ?? Number.NaN,
+    };
     for (const p of this.pods) {
       if (p.wrap.hidden) continue;
       const v = gaugeValue(p.id, gi, u);
       if (round) p.dial.set(v, f.dt);
-      const t = formatField(p.id, fi, u, this.summary.limits);
+      // the drive gauges (#179) are no digital fields: power without decimals, consumption with one
+      const t = isFieldId(p.id) ? formatField(p.id, fi, u, this.summary.limits)
+        : { value: Number.isFinite(v) ? fmt(v, p.id.endsWith("Power") ? 0 : 1) : "–", warn: false };
       const k = `${t.value}|${t.warn}|${round ? "" : gaugeFraction(v, p.scale).toFixed(3)}`;
       if (k === p.last) continue;
       p.last = k;
@@ -219,7 +241,7 @@ export class CockpitExtras {
       p.wrap.classList.toggle("is-limit", t.warn);
       if (!round) p.fill.style.width = `${(gaugeFraction(v, p.scale) * 100).toFixed(1)}%`;
     }
-    if (st.ckTuneBar) {
+    if (st.ckTuneBar && engine) {
       const items = tuneItems(this.cfg, { boostBar: s.boostBar, knock: s.knock, torqueLimited: s.torqueLimited, warnings: s.warnings.map((w) => w.code) }, u);
       const k = JSON.stringify(items);
       if (k !== this.tuneKey) {

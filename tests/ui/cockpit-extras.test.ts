@@ -72,9 +72,39 @@ describe("design selection: truck/bus design", () => {
   });
 });
 
+describe("drive gauges (#179)", () => {
+  const ctx = (engine: boolean, electric: boolean) => ({ turbo: true, cat: true, engine, electric });
+  const shown = (engine: boolean, electric: boolean) => GAUGE_IDS.filter((id) => gaugeAvailable(id, ctx(engine, electric)));
+  test("availability per drive: combustion engine power and fuel, EV electric power and kWh, hybrid both", () => {
+    const drive = (e: boolean, m: boolean) => shown(e, m).filter((id) => ["icePower", "ePower", "fuelCons", "eCons"].includes(id));
+    expect(drive(true, false)).toEqual(["icePower", "fuelCons"]);
+    expect(drive(false, true)).toEqual(["ePower", "eCons"]);
+    expect(drive(true, true)).toEqual(["icePower", "ePower", "fuelCons", "eCons"]);
+  });
+  test("an EV offers none of the engine gauges; older callers without a drive keep them", () => {
+    for (const id of ["boost", "oilP", "oilT", "lambda", "egt", "cat"] as const) {
+      expect(gaugeAvailable(id, ctx(false, true))).toBe(false);
+      expect(gaugeAvailable(id, { turbo: true, cat: true })).toBe(true);
+    }
+    expect(gaugeAvailable("battery", ctx(false, true))).toBe(true);
+  });
+  test("values and scales follow the units: PS, regeneration below zero, mpg, kWh/100 mi", () => {
+    const PS = { ...METRIC, power: "PS" } as typeof METRIC;
+    const v = { boostBar: 0, oilPressureBar: 0, oilC: 0, lambda: 1, egtC: 0, icePowerKw: 100, ePowerKw: -50, fuelL100: 5, eKwh100: 20 };
+    expect(gaugeValue("icePower", v, PS)).toBeCloseTo(135.96, 1);
+    expect(gaugeValue("ePower", v, PS)).toBeCloseTo(-67.98, 1);
+    expect(gaugeValue("fuelCons", v, IMPERIAL)).toBeCloseTo(47.04, 1);
+    expect(gaugeValue("eCons", v, IMPERIAL)).toBeCloseTo(32.19, 1);
+    const e = gaugeScale("ePower", LIM, "petrol", PS, undefined, 1, { iceKw: 100, eKw: 200 });
+    expect(e.min).toBeLessThan(0);
+    expect(e.max).toBeGreaterThanOrEqual(200 * 1.1 * 1.35962);
+    expect(gaugeScale("icePower", LIM, "petrol", PS, undefined, 1, { iceKw: 100, eKw: 0 }).max).toBeGreaterThanOrEqual(115 * 1.35962);
+  });
+});
+
 describe("additional gauges", () => {
   test("ids: engine values plus catalyst (#135), intake air, battery, air pressure, retarder, AdBlue and lean (#83)", () => {
-    expect([...GAUGE_IDS]).toEqual(["boost", "oilP", "oilT", "gearOil", "lambda", "egt", "cat", "intake", "battery", "air", "retarder", "adblue", "lean", "tyre"]);
+    expect([...GAUGE_IDS]).toEqual(["boost", "oilP", "oilT", "gearOil", "lambda", "egt", "cat", "intake", "battery", "air", "retarder", "adblue", "lean", "tyre", "icePower", "ePower", "fuelCons", "eCons"]);
     expect(isGaugeId("voltage")).toBe(false);
     expect(isGaugeId("intake")).toBe(true);
   });

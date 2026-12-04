@@ -107,6 +107,11 @@ export function shownField(stored: FieldId, c: FieldContext): FieldId {
   return fieldAvailable(stored, c) ? stored : nextField(stored, 1, c);
 }
 
+/** Instantaneous consumption, l/100 km, from the fuel flow (l/h) and the speed; NaN below 5 km/h (board computer). */
+export function l100Now(fuelLh: number, kmh: number): number {
+  return kmh > 5 ? (Math.max(0, fuelLh) / kmh) * 100 : Number.NaN;
+}
+
 /** Remaining range from the tank and the trip average (board-computer style), km; NaN without an average. */
 export function rangeKm(levelL: number, avgL100: number): number {
   return Number.isFinite(levelL) && Number.isFinite(avgL100) && avgL100 > 0 ? (Math.max(0, levelL) / avgL100) * 100 : Number.NaN;
@@ -167,10 +172,7 @@ export function formatField(id: FieldId, v: FieldInputs, u: UnitPrefs, lim?: Par
     }
     case "fuelNow": {
       // per distance while driving, per hour at standstill (like a real board computer)
-      if (v.speedKmh > 5) {
-        const l100 = v.running ? (v.fuelFlowLh / v.speedKmh) * 100 : Number.NaN;
-        return out(num(toUnit("fuel", l100, u.fuel), 1), u.fuel);
-      }
+      if (v.speedKmh > 5) return out(num(toUnit("fuel", v.running ? l100Now(v.fuelFlowLh, v.speedKmh) : Number.NaN, u.fuel), 1), u.fuel);
       const gal = u.fuel === "mpg";
       return out(num(gal ? v.fuelFlowLh / CONV.lPerGalUs : v.fuelFlowLh, gal ? 2 : 1), gal ? "gal/h" : "l/h");
     }

@@ -162,22 +162,27 @@ export function validateFields(raw: unknown): FieldSet {
 
 /**
  * Gauges the console strip can show: values of EngineState and of the vehicle systems (core vehicle-systems.ts,
- * #83). Each is offered only where the vehicle has it (gaugeAvailable).
+ * #83). Each is offered only where the vehicle has it (gaugeAvailable). The last four (#179) are no digital fields:
+ * engine power, electric power (motor output, negative while regenerating), fuel and electric consumption.
  */
-export const GAUGE_IDS = ["boost", "oilP", "oilT", "gearOil", "lambda", "egt", "cat", "intake", "battery", "air", "retarder", "adblue", "lean", "tyre"] as const satisfies readonly FieldId[];
-export type GaugeId = (typeof GAUGE_IDS)[number];
+export const DRIVE_GAUGE_IDS = ["icePower", "ePower", "fuelCons", "eCons"] as const;
+export const GAUGE_IDS = ["boost", "oilP", "oilT", "gearOil", "lambda", "egt", "cat", "intake", "battery", "air", "retarder", "adblue", "lean", "tyre", ...DRIVE_GAUGE_IDS] as const;
+export type DriveGaugeId = (typeof DRIVE_GAUGE_IDS)[number];
+export type GaugeId = Extract<FieldId, (typeof GAUGE_IDS)[number]> | DriveGaugeId;
 export type GaugeStyle = "round" | "bar";
 
 export const GAUGE_LABEL: Record<GaugeId, string> = {
   boost: "Ladedruck", oilP: "Öldruck", oilT: "Öltemperatur", gearOil: "Getriebeöl", lambda: "Lambda", egt: "Abgastemperatur",
   intake: "Ansauglufttemperatur", battery: "Batteriespannung", air: "Druckluft (Vorrat)", retarder: "Retarderstufe", adblue: "AdBlue-Füllstand", lean: "Schräglage",
   cat: "Katalysatortemperatur", tyre: "Reifentemperatur",
+  icePower: "Motorleistung (Verbrenner)", ePower: "E-Leistung (Elektromotor)", fuelCons: "Verbrauch Kraftstoff", eCons: "Verbrauch Strom",
 };
 /** Captions under the gauges (narrow on phones); the full name is the tooltip and the picker label. */
 export const GAUGE_SHORT: Record<GaugeId, string> = {
   boost: "Ladedruck", oilP: "Öldruck", oilT: "Öltemp.", gearOil: "Getr.-Öl", lambda: "Lambda", egt: "Abgas",
   intake: "Ansaugl.", battery: "Batterie", air: "Druckluft", retarder: "Retarder", adblue: "AdBlue", lean: "Schräglage",
   cat: "Kat-Temp", tyre: "Reifen",
+  icePower: "Motor", ePower: "E-Motor", fuelCons: "Kraftstoff", eCons: "Strom",
 };
 
 /** What the console shows for the chosen style in a design: "tile" and "segment" are the screen equivalents. */

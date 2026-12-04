@@ -252,7 +252,7 @@ export class App {
     this.gearbox.el.toggleAttribute("data-hybrid", !!hyNow);
     this.info.setElectricVmax(ev ? evRpmVmaxKmh(ev as EvConfig, this.gearbox.drivetrain.vehicle.wheelRadiusM) : null);
     for (const v of this.views.values()) if (v instanceof CockpitView) v.setElectric(ev as EvConfig | null, hyNow);
-    this.gauges.setHybrid(!!hyNow, !!hyNow?.plugIn);
+    this.gauges.setHybrid(!!hyNow);
     // the curve recorder stays for every drive (#51): an electric car's motors, a hybrid's combustion engine
     this.recorder.setElectric(evNow && !hyNow ? (evNow as EvConfig) : null, cur?.name ?? "Elektroantrieb");
     this.toasts.clear();

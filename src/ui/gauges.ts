@@ -8,6 +8,7 @@ import { evConsumption } from "./ev-fields.ts";
 import { clamp, fmt, mixHex, niceCeil, tickStep } from "./format.ts";
 import { ICON2 } from "./layouts/icons.ts";
 import { HybridFlow } from "./layouts/hybrid-flow.ts";
+import { l100Now } from "./layouts/fields-logic.ts";
 import { UNITS, makeSwitchable, saveUnit, savedUnit, toUnit, type UnitOpt } from "./units.ts";
 
 /** Trip-average consumption (base l/100 km) in the fuel units of the settings. */
@@ -16,6 +17,12 @@ const L100_UNITS: readonly UnitOpt[] = [
   { unit: "km/l", decimals: 1, conv: (v) => toUnit("fuel", v, "km/l") },
   { unit: "mpg", decimals: 1, conv: (v) => toUnit("fuel", v, "mpg") },
 ];
+/** Electric consumption (base kWh/100 km) per 100 km or 100 mi (#179). */
+const KWH100_UNITS: readonly UnitOpt[] = [
+  { unit: "kWh/100 km", decimals: 1, conv: (v) => v },
+  { unit: "kWh/100 mi", decimals: 1, conv: (v) => v * 1.609344 },
+];
+const kmhOf = (s: EngineState) => (s.vehicleSpeedMs ?? 0) * 3.6;
 import { FALLBACK_LIMITS as L, egtLimitC, lambdaLimit } from "./limits-fallback.ts";
 
 const SWEEP_START = (135 * Math.PI) / 180; // 7:30 o'clock
@@ -389,6 +396,9 @@ export class InstrumentPanel {
         lamp: { label: "Kat heizt", icon: ICON2.cat, on: (s) => s.coldStart === "cat-heating" } }),
       new Meter({ id: "oilp", label: "Öldruck", unit: "bar", decimals: 1, min: 0, max: () => 8, limit: () => L.oilPressureMinBar, lowLimit: true, value: (s) => s.oilPressureBar, warns: ["low-oil-pressure"], units: UNITS.pressure(1) }),
       new Meter({ id: "flow", label: "Verbrauch", unit: "l/h", decimals: 1, min: 0, max: (c) => niceCeil(Math.max(10, c.block.cylinders * c.block.boreMm * 0.25)), limit: () => Infinity, value: (s) => s.fuelFlowLh, warns: [], units: UNITS.fuelFlow }),
+      // consumption per distance (#179): now and the trip average, "–" on the engine dyno and below 5 km/h
+      new Meter({ id: "cons-now", label: "Verbrauch jetzt", unit: "l/100 km", decimals: 1, min: 0, max: () => 30, limit: () => Infinity, value: (s) => l100Now(s.fuelFlowLh, kmhOf(s)), warns: [], units: L100_UNITS }),
+      new Meter({ id: "cons-trip", label: "Ø Verbrauch", unit: "l/100 km", decimals: 1, min: 0, max: () => 20, limit: () => Infinity, value: () => this.tripL100, warns: [], units: L100_UNITS }),
       new Meter({ id: "bsfc", label: "Spezifisch", unit: "g/kWh", decimals: 0, min: 150, max: () => 500, limit: () => Infinity, value: (s) => s.bsfcGkWh, warns: [], units: UNITS.bsfc }),
       new Meter({ id: "lambda", label: "Lambda", unit: "", decimals: 2, min: 0.6, max: (c) => (isDiesel(c) ? 4 : 1.4), limit: lambdaLimit, lowLimit: true, value: (s) => (s.lambda > 9 ? Number.NaN : s.lambda), warns: ["smoke"] }),
       new Meter({ id: "knock", label: "Klopfen", unit: "%", decimals: 0, min: 0, max: () => 100, limit: () => L.knockMax * 100, value: (s) => s.knock * 100, warns: ["knock"], visible: (c) => !isDiesel(c) }),
@@ -436,12 +446,15 @@ export class InstrumentPanel {
       });
       // same rows as the combustion list (#154): temperatures, load, pressure ↔ voltage, consumption, energy last
       const meters = [
+        // motor output (#179): mechanical power of all motors, negative while regenerating
+        new Meter({ id: "ev-kw", label: "E-Leistung", unit: "kW", decimals: 0, min: -niceCeil(sys * 0.3), max: () => niceCeil(sys * 1.1), limit: () => Infinity, value: (s) => E(s)?.motorKw ?? Number.NaN, warns: [], units: UNITS.power }),
         new Meter(temp("ev-motor", "E-Motor", 180, 150, (s) => E(s)?.motorC ?? Number.NaN, ["motor-hot"])),
         new Meter(temp("ev-batt", "Akku", 70, 55, (s) => E(s)?.batteryC ?? Number.NaN, ["battery-hot"])),
         new Meter({ id: "ev-amp", label: "Akkustrom", unit: "A", decimals: 0, min: 0, max: () => niceCeil(ev.battery.maxDischargeC * ev.battery.cellAh * ev.battery.parallelCells), limit: () => Infinity, value: (s) => Math.abs(E(s)?.packA ?? Number.NaN), warns: [] }),
         new Meter({ id: "ev-regen", label: "Rekuperation", unit: "kW", decimals: 0, min: 0, max: () => niceCeil(Math.max(50, sys * 0.4)), limit: () => Infinity, value: (s) => E(s)?.regenKw ?? 0, warns: [] }),
         new Meter({ id: "ev-volt", label: "Akkuspannung", unit: "V", decimals: 0, min: 0, max: () => niceCeil(ev.battery.seriesCells * 4.25), limit: () => ev.battery.seriesCells * 3.1, lowLimit: true, value: (s) => E(s)?.packV ?? Number.NaN, warns: [] }),
-        new Meter({ id: "ev-cons", label: "Ø Verbrauch", unit: "kWh/100 km", decimals: 1, min: 0, max: () => 60, limit: () => Infinity, value: (s) => { const e = E(s); return e ? evConsumption(e) : Number.NaN; }, warns: [] }),
+        new Meter({ id: "ev-cons-now", label: "Verbrauch jetzt", unit: "kWh/100 km", decimals: 1, min: 0, max: () => 60, limit: () => Infinity, value: (s) => E(s)?.kwhPer100 ?? Number.NaN, warns: [], units: KWH100_UNITS }),
+        new Meter({ id: "ev-cons", label: "Ø Verbrauch", unit: "kWh/100 km", decimals: 1, min: 0, max: () => 60, limit: () => Infinity, value: (s) => { const e = E(s); return e ? evConsumption(e) : Number.NaN; }, warns: [], units: KWH100_UNITS }),
         new Meter({ id: "ev-soc", label: "Ladezustand", unit: "%", decimals: 1, min: 0, max: () => 100, limit: () => 10, lowLimit: true, value: (s) => (E(s)?.soc ?? Number.NaN) * 100, warns: ["battery-low"] }),
       ];
       const cfgStub = {} as EngineConfig;
@@ -463,13 +476,14 @@ export class InstrumentPanel {
 
   /** Hybrid (#157): engine meters and the power flow next to the electric instruments. */
   private hy: { flow: HybridFlow; meters: Meter[]; el: HTMLElement } | null = null;
-  setHybrid(on: boolean, plugIn = false) {
+  setHybrid(on: boolean) {
     if (on && !this.hy) {
       const H = (s: EngineState) => s.hybrid;
       const meters = [
         new Meter({ id: "hy-rpm", label: "Verbrenner", unit: "1/min", decimals: 0, min: 0, max: () => niceCeil((this.cfgNow?.revLimitRpm ?? 7000) * 1.1), limit: () => this.cfgNow?.revLimitRpm ?? Infinity, value: (s) => H(s)?.engineRpm ?? Number.NaN, warns: ["over-rev"] }),
-        new Meter({ id: "hy-kw", label: "Verbrennerleistung", unit: "kW", decimals: 0, min: 0, max: () => niceCeil(Math.max(50, this.peakKw * 1.1)), limit: () => Infinity, value: (s) => H(s)?.engineKw ?? Number.NaN, warns: [] }),
-        // consumption of a hybrid is fuel first (l/100 km, km/l, mpg): the trip average; the kWh meter stays for plug-ins only
+        new Meter({ id: "hy-kw", label: "Verbrennerleistung", unit: "kW", decimals: 0, min: 0, max: () => niceCeil(Math.max(50, this.peakKw * 1.1)), limit: () => Infinity, value: (s) => H(s)?.engineKw ?? Number.NaN, warns: [], units: UNITS.power }),
+        // fuel now and the trip average (l/100 km, km/l, mpg); the electric ones are the EV meters above (#179)
+        new Meter({ id: "hy-cons-now", label: "Verbrauch jetzt", unit: "l/100 km", decimals: 1, min: 0, max: () => 30, limit: () => Infinity, value: (s) => l100Now(H(s)?.fuelLh ?? Number.NaN, kmhOf(s)), warns: [], units: L100_UNITS }),
         new Meter({ id: "hy-cons", label: "Ø Verbrauch", unit: "l/100 km", decimals: 1, min: 0, max: () => 20, limit: () => Infinity, value: () => this.tripL100, warns: [], units: L100_UNITS }),
         new Meter({ id: "hy-fuel", label: "Kraftstoff", unit: "l/h", decimals: 1, min: 0, max: () => niceCeil(Math.max(10, this.peakKw * 0.3)), limit: () => Infinity, value: (s) => H(s)?.fuelLh ?? Number.NaN, warns: [] }),
       ];
@@ -484,9 +498,6 @@ export class InstrumentPanel {
       this.hy = { flow, meters, el };
     }
     if (this.hy) this.hy.el.hidden = !on;
-    // the electric consumption meter: kWh only beside the fuel for a plug-in, not at all for other hybrids
-    const evCons = this.ev?.meters.find((m) => m.def.id === "ev-cons");
-    if (evCons) evCons.el.hidden = on && !plugIn;
   }
   private peakKw = 100;
   private tripL100 = Number.NaN;
@@ -534,7 +545,7 @@ export class InstrumentPanel {
 
   /** Re-reads the unit of every instrument (global setting or reset of the overrides, #24). */
   syncUnits() {
-    for (const g of this.round) g.syncUnit();
-    for (const m of this.meters) m.syncUnit();
+    for (const g of [...this.round, ...(this.ev?.round ?? [])]) g.syncUnit();
+    for (const m of [...this.meters, ...(this.ev?.meters ?? []), ...(this.hy?.meters ?? [])]) m.syncUnit();
   }
 }
