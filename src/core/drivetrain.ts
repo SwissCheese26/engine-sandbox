@@ -521,8 +521,8 @@ export class Drivetrain {
   private fresh(type: GearboxType, finalDrive: number, speedLimitKmh: number | null): DrivetrainState {
     const g = this.spec;
     return {
-      type, gear: 1, gearCount: this.evCfg || type === "cvt" ? 1 : g.ratios.length,
-      ratio: this.evCfg ? 1 : g.ratios[0]!, finalDrive, manualMode: !this.evCfg && type === "manual", shifting: false, clutch: 0,
+      type, gear: 1, gearCount: this.fixedRatio || type === "cvt" ? 1 : g.ratios.length,
+      ratio: this.fixedRatio ? 1 : g.ratios[0]!, finalDrive, manualMode: !this.evCfg && type === "manual", shifting: false, clutch: 0,
       speedKmh: 0, maxSpeedKmh: 0, t0to100S: null, t0to100Running: null,
       speedLimitKmh, limiting: false, maxSpeedLimited: false, wheelie: false,
       wheelSpin: false, wheelsLocked: false, tyreTempC: this.tyreT, grip: this.currentGrip(),
@@ -549,13 +549,27 @@ export class Drivetrain {
   }
 
   /**
+   * An EV or a power-split/series hybrid: one fixed reduction (an eCVT has no gears). A p2/mild hybrid (#179) has the
+   * engine-side multi-speed gearbox (hybrid.md §2): the drivetrain's spec, mirrored into `hybrid` for hybrid.ts.
+   */
+  private get fixedRatio(): boolean {
+    const t = this.hyCfg?.topology;
+    return !!this.evCfg && t !== "p2" && t !== "mild";
+  }
+
+  /** A p2/mild hybrid's gearbox edits reach its HybridConfig (a new object, so the app hands it to the simulator). */
+  private syncHybridGearbox() {
+    if (this.hyCfg && !this.fixedRatio) this.hyCfg = { ...this.hyCfg, ratios: [...this.spec.ratios], finalDrive: this.st.finalDrive };
+  }
+
+  /**
    * Another electric configuration for the loaded electric car (tuning, issue #108), only at standstill. The mass
    * change of motors and battery is set by the caller with setVehicleParams.
    */
   setEv(ev: EvConfig): boolean {
     if (!this.evCfg || this.st.speedKmh > 0.5) return false;
     this.evCfg = structuredClone(ev);
-    this.st.finalDrive = evRefRatio(this.evCfg);
+    if (this.fixedRatio) this.st.finalDrive = evRefRatio(this.evCfg);
     return true;
   }
 
@@ -575,7 +589,7 @@ export class Drivetrain {
     if (ev && (!hy || (hy.topology !== "p2" && hy.topology !== "mild"))) return evRpmVmaxKmh(ev, r);
     const belt = hy?.topology === "mild" ? (hy.beltRatio ?? 2.8) : 1;
     const crank = Math.min(this.cfg.revLimitRpm, ev?.motors[0] ? ev.motors[0].maxRpm / belt : Infinity);
-    // hybrid: the engine-side gearbox (hybrid.ts gearRatio); the drivetrain's own spec is the motors' reduction
+    // hybrid: the engine-side gearbox (hybrid.ts gearRatio), kept in step with the spec by syncHybridGearbox (#179)
     const top = hy ? Math.min(...(hy.ratios ?? [1])) * (hy.finalDrive ?? 3.5) : Math.min(...this.spec.ratios) * this.st.finalDrive;
     return (crank / top) * (Math.PI / 30) * r * 3.6;
   }
@@ -587,12 +601,13 @@ export class Drivetrain {
   }
 
   setType(type: GearboxType) {
-    // an electric car has its fixed reduction (issue #108)
-    if (this.evCfg) return;
+    // an electric car has its fixed reduction (issue #108); a p2/mild hybrid shifts by itself: automatic or DSG (#179)
+    if (this.fixedRatio || (this.hyCfg && type !== "automatic" && type !== "dsg")) return;
     this.clearTransient();
     this.resetGearboxOil();
     this.spec = GEARBOXES[type];
     Object.assign(this.st, this.fresh(type, GEARBOXES[type].finalDrive, this.st.speedLimitKmh));
+    this.syncHybridGearbox();
   }
 
   /** Gear ratios in use (generic per type or the loaded car's own). */
@@ -606,7 +621,7 @@ export class Drivetrain {
    * the reason (German, for the UI).
    */
   setRatios(ratios: readonly number[]): string | null {
-    if (this.evCfg) return "Das Elektroauto hat ein festes 1-Gang-Untersetzungsgetriebe";
+    if (this.fixedRatio) return this.hyCfg ? "Die Leistungsverzweigung (eCVT) hat keine Gänge" : "Das Elektroauto hat ein festes 1-Gang-Untersetzungsgetriebe";
     if (this.st.type === "cvt") return "Das CVT hat keine Gänge";
     if (!this.ratiosEditable) return "Nur im Stand (Handbremse) oder in N";
     const err = validateRatios(ratios);
@@ -616,6 +631,7 @@ export class Drivetrain {
     this.spec = { ...this.spec, ratios: [...ratios] };
     // in N (also rolling) the gearbox stays in N; at standstill it starts again in 1st gear
     Object.assign(this.st, { gear: neutral ? 0 : 1, gearCount: ratios.length, ratio: ratios[0]!, shifting: false });
+    this.syncHybridGearbox();
     return null;
   }
 
@@ -806,7 +822,7 @@ export class Drivetrain {
     // electric car (issue #108): one fixed ratio (the reference motor's reduction), see evInputs()
     this.evCfg = car.ev ? structuredClone(car.ev) : null;
     this.hyCfg = car.ev && car.hybrid ? structuredClone(car.hybrid) : null;
-    if (this.evCfg) this.spec = { ratios: [1], finalDrive: evRefRatio(this.evCfg), efficiency: this.evCfg.gearEfficiency, shiftTimeS: 0 };
+    if (this.fixedRatio) this.spec = { ratios: [1], finalDrive: evRefRatio(this.evCfg!), efficiency: this.evCfg!.gearEfficiency, shiftTimeS: 0 };
     Object.assign(this.st, this.fresh(car.gearbox, this.spec.finalDrive, car.speedLimitKmh), { maxSpeedKmh: 0, t0to100S: null });
     this.t100Armed = false;
     this.t100LiftS = 0;
@@ -871,7 +887,9 @@ export class Drivetrain {
 
   /** Final drive ratio ("Achsübersetzung"): shorter = more pull, lower top speed. */
   setFinalDrive(fd: number) {
+    if (this.fixedRatio) return;
     this.st.finalDrive = Math.min(6, Math.max(2, fd));
+    this.syncHybridGearbox();
   }
 
   /** Vehicle back to standstill, first gear, records kept. */
@@ -1575,7 +1593,7 @@ export class Drivetrain {
     }
     // the "clutch" of an EV is always closed; for the Auto-Hold release it counts as open (drive-away by pedal only)
     // two-speed reduction (Taycan-like): the EvSimulator shifts, the drivetrain shows its gear
-    Object.assign(s, { gear: engine.ev?.gear ?? 1, gearCount: ev.twoSpeed ? 2 : 1, ratio: 1, shifting: !!engine.ev?.shifting, clutch: 0, manualMode: false, launchArmed: false, wheelie: false, electric: true });
+    Object.assign(s, { gear: engine.hybrid?.gear ?? engine.ev?.gear ?? 1, gearCount: this.fixedRatio ? (ev.twoSpeed ? 2 : 1) : this.spec.ratios.length, ratio: 1, shifting: !!engine.ev?.shifting, clutch: 0, manualMode: false, launchArmed: false, wheelie: false, electric: true });
     this.updateHold(Number.isFinite(vRoad) ? vRoad : 0, pedal, brake, engine);
     const held = !!s.parkingBrake;
     this.lastRpm = engine.rpm;

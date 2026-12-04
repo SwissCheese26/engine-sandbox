@@ -202,6 +202,12 @@ export class App {
     const ev = this.gearbox.drivetrain.ev;
     const hy = this.gearbox.drivetrain.hybrid;
     if (ev === this.evCfg && hy === this.hyCfg) return;
+    // the same hybrid with another gearbox (#179): the running simulator takes it, the car stays on
+    if (ev === this.evCfg && hy && this.hyCfg && this.evSim instanceof HybridSimulator) {
+      this.evSim.hy = structuredClone(hy) as HybridConfig;
+      this.hyCfg = hy;
+      return;
+    }
     let sameCar = this.evTuning && !!ev && !!this.evSim;
     this.evTuning = false;
     // a newly loaded electric car comes with its stored E-Tuner setup (per vehicle)

@@ -205,6 +205,14 @@ export class GearPlate {
     const d = this.drivetrain;
     const env = d.environment;
     this.envKey = `${env.gradePct}|${env.altitudeM}|${env.ambientC}`;
+    // power-split hybrid (#179): the planetary set is an eCVT without gears, so no per-gear traction curves (hybrid.md §2.2)
+    const ecvt = !!d.hybrid && d.state.type === "cvt";
+    this.canvas.hidden = ecvt;
+    if (ecvt) {
+      this.traction = null;
+      this.verdictEl.textContent = "eCVT: Ein Planetensatz teilt die Motorleistung auf Räder und Generator, die Übersetzung ändert sich stufenlos. Es gibt keine Gänge zum Einstellen.";
+      return;
+    }
     if (this.sweep.length < 2) {
       this.traction = null;
       this.verdictEl.textContent = "";

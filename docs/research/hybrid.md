@@ -34,6 +34,9 @@ auf dessen Gleichspannungsbus (`link.dcKw`).
   höchster Gang über 1500 1/min; höchstens alle 0,4 s, Schaltung ohne Zugkraftunterbrechung (Vereinfachung). Über dem
   Begrenzer im höchsten Gang schneidet der Motor ab, das begrenzt Vmax.
 - Der P2-Motor bekommt dieselbe Übersetzung (`EvSimulator.setMotorRatio`), er läuft also durch die Gänge.
+- Getriebe der Bibliothek (#179): BMW 330e ZF 8HP (8-Gang-Wandlerautomatik), VW Golf GTE DQ400E (6-Gang-DSG), Porsche
+  918 Spyder 7-Gang-PDK, Ferrari SF90 8-Gang-DCT (Magna 8DCL900). Getriebeart (Automatik oder DSG), Gangzahl,
+  Übersetzungen und Achse lassen sich wie beim Verbrenner ändern; die Leistungsverzweigung (§2.2) ist ein eCVT ohne Gänge.
 
 ### 2.2 Leistungsverzweigung (THS)
 

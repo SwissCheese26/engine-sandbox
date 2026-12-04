@@ -205,3 +205,47 @@ describe("hybrid kits: 48 V mild hybrid and range extender", () => {
     expect(r.sim.battery.soc).toBeGreaterThan(car.setup.hybrid!.socMin - 0.02);
   });
 });
+
+// #179: a p2 hybrid has its real multi-speed gearbox, editable like a combustion car's; power-split is an eCVT
+describe("hybrid gearbox (#179)", () => {
+  const gears = { "hy-bmw-330e-g20": ["automatic", 8], "hy-vw-golf-8-gte": ["dsg", 6], "hy-porsche-918-spyder": ["dsg", 7], "hy-ferrari-sf90": ["dsg", 8] } as const;
+  for (const [id, [type, n]] of Object.entries(gears)) {
+    test(`${id}: ${n}-speed ${type}, ratios, type and final drive editable`, () => {
+      const r = hybridRig(HYBRID_LIBRARY.find((c) => c.id === id)!);
+      expect(r.dt.state.type).toBe(type);
+      expect(r.dt.gearbox.ratios.length).toBe(n);
+      expect(r.dt.state.finalDrive).toBe(r.dt.hybrid!.finalDrive!);
+      expect(r.dt.setRatios([3.5, 2.1, 1.4, 1.0, 0.8])).toBeNull();
+      expect(r.dt.hybrid!.ratios).toEqual([3.5, 2.1, 1.4, 1.0, 0.8]);
+      r.dt.setFinalDrive(3.2);
+      expect(r.dt.hybrid!.finalDrive).toBe(3.2);
+      r.dt.setType(type === "dsg" ? "automatic" : "dsg");
+      expect(r.dt.state.type).toBe(type === "dsg" ? "automatic" : "dsg");
+      expect(r.dt.hybrid!.ratios).toEqual([...r.dt.gearbox.ratios]);
+      r.dt.setType("manual");
+      expect(r.dt.state.type).not.toBe("manual");
+    });
+  }
+  test("power-split (Prius): eCVT, no gears to set", () => {
+    const r = hybridRig(prius);
+    const fd = r.dt.state.finalDrive;
+    expect(r.dt.state.type).toBe("cvt");
+    expect(r.dt.setRatios([3, 2, 1, 0.8])).toMatch(/eCVT/);
+    r.dt.setType("dsg");
+    r.dt.setFinalDrive(3);
+    expect(r.dt.state.type).toBe("cvt");
+    expect(r.dt.state.finalDrive).toBe(fd);
+  });
+  test("the simulator shifts through the edited gears", () => {
+    const r = hybridRig(bmw, "sport");
+    r.dt.setRatios([4, 2.5, 1.6, 1.1, 0.8]);
+    r.sim.hy = structuredClone(r.dt.hybrid!) as typeof r.sim.hy;
+    let top = 0;
+    for (let i = 0; i < 60 * 25; i++) {
+      r.step(1);
+      top = Math.max(top, r.dt.state.gear);
+    }
+    expect(top).toBeGreaterThan(2);
+    expect(r.dt.state.gearCount).toBe(5);
+  });
+});
