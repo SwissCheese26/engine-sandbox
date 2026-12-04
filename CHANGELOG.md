@@ -4,6 +4,16 @@ Alle sichtbaren Änderungen an der Prüfzelle, neueste zuerst. Aufbau nach [Keep
 
 _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `bun scripts/changelog.ts` ausführen._
 
+## 2026-12-04 – Suche und Marken in den Fahrzeuglisten, Maximum wählt passende Reifen
+
+### Neu
+
+- Fahrzeug- und Motorlisten haben ein Suchfeld (Name, Marke, Modell, Motor) und Klassen-Tabs. Die Einträge stehen nach Marke und Modell sortiert, eigene Fahrzeuge und Motoren zuoberst. Das gilt für die Fahrzeug-Platte, den Start-Assistenten, die Motorlisten und den Antriebstausch. ([#153](https://github.com/SwissCheese26/engine-sandbox/issues/153), [#180](https://github.com/SwissCheese26/engine-sandbox/issues/180))
+
+### Behoben
+
+- Der E-Tuner wählt bei „Maximum“ den passenden Geschwindigkeitsindex der Reifen, über 300 km/h (Y). Stellst du Vmax von Hand über die Reifenfreigabe, kommt ein Hinweis mit Knopf für den passenden Index. ([#150](https://github.com/SwissCheese26/engine-sandbox/issues/150), [#180](https://github.com/SwissCheese26/engine-sandbox/issues/180))
+
 ## 2026-11-29 – Neues Auto aus dem Hauptmenü startet frisch, Leistungskurve für E-Auto und Hybrid, Getriebe in der Werkbank, Cockpit am Handy, Vmax-Begrenzer für jeden Antrieb, EV-Modus rein elektrisch
 
 ### Geändert

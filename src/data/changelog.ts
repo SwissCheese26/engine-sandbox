@@ -20,6 +20,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-04",
+    title: "Suche und Marken in den Fahrzeuglisten, Maximum wählt passende Reifen",
+    items: [
+      { kind: "neu", text: "Fahrzeug- und Motorlisten haben ein Suchfeld (Name, Marke, Modell, Motor) und Klassen-Tabs. Die Einträge stehen nach Marke und Modell sortiert, eigene Fahrzeuge und Motoren zuoberst. Das gilt für die Fahrzeug-Platte, den Start-Assistenten, die Motorlisten und den Antriebstausch.", refs: [153, 180] },
+      { kind: "behoben", text: "Der E-Tuner wählt bei „Maximum“ den passenden Geschwindigkeitsindex der Reifen, über 300 km/h (Y). Stellst du Vmax von Hand über die Reifenfreigabe, kommt ein Hinweis mit Knopf für den passenden Index.", refs: [150, 180] },
+    ],
+  },
+  {
     date: "2026-11-29",
     title: "Neues Auto aus dem Hauptmenü startet frisch, Leistungskurve für E-Auto und Hybrid, Getriebe in der Werkbank, Cockpit am Handy, Vmax-Begrenzer für jeden Antrieb, EV-Modus rein elektrisch",
     items: [
