@@ -20,6 +20,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-04",
+    title: "Hybrid-Getriebe einstellbar, Zusatzinstrumente für Motor- und E-Leistung und beide Verbräuche",
+    items: [
+      { kind: "behoben", text: "Plug-in-Hybride mit Schaltgetriebe fahren mit ihrem echten Getriebe, und es lässt sich wie beim Verbrenner einstellen: Getriebeart (Automatik oder DSG), Gangzahl, Übersetzungen und Achse. BMW 330e mit 8-Gang-Automatik (ZF 8HP), VW Golf GTE mit 6-Gang-DSG, Porsche 918 mit 7-Gang-PDK, Ferrari SF90 mit 8-Gang-Doppelkupplung. Vorher war nur ein Gang wählbar. Prius und Yaris zeigen ehrlich ihr eCVT ohne Gänge.", refs: [179, 181] },
+      { kind: "neu", text: "Neue Zusatzinstrumente in jedem Cockpit-Design: Motorleistung, E-Leistung (beim Rekuperieren negativ), Verbrauch Kraftstoff und Verbrauch Strom, in PS oder kW und l/100 km oder mpg wie eingestellt. Verbrenner bekommen Motorleistung und Kraftstoff, E-Autos E-Leistung und Strom, Hybride alle vier. Die Prüfzelle zeigt beide Verbräuche momentan und als Durchschnitt.", refs: [179, 181] },
+      { kind: "behoben", text: "Am Handy scrollt die Seite nicht mehr von selbst, wenn der Hinweis „nur im Stand änderbar“ bei der Umwelt oder eine Warnlampe erscheint.", refs: [179, 181] },
+    ],
+  },
+  {
     date: "2026-11-29",
     title: "Neues Auto aus dem Hauptmenü startet frisch, Leistungskurve für E-Auto und Hybrid, Getriebe in der Werkbank, Cockpit am Handy, Vmax-Begrenzer für jeden Antrieb, EV-Modus rein elektrisch",
     items: [

@@ -4,6 +4,17 @@ Alle sichtbaren Änderungen an der Prüfzelle, neueste zuerst. Aufbau nach [Keep
 
 _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `bun scripts/changelog.ts` ausführen._
 
+## 2026-12-04 – Hybrid-Getriebe einstellbar, Zusatzinstrumente für Motor- und E-Leistung und beide Verbräuche
+
+### Neu
+
+- Neue Zusatzinstrumente in jedem Cockpit-Design: Motorleistung, E-Leistung (beim Rekuperieren negativ), Verbrauch Kraftstoff und Verbrauch Strom, in PS oder kW und l/100 km oder mpg wie eingestellt. Verbrenner bekommen Motorleistung und Kraftstoff, E-Autos E-Leistung und Strom, Hybride alle vier. Die Prüfzelle zeigt beide Verbräuche momentan und als Durchschnitt. ([#179](https://github.com/SwissCheese26/engine-sandbox/issues/179), [#181](https://github.com/SwissCheese26/engine-sandbox/issues/181))
+
+### Behoben
+
+- Plug-in-Hybride mit Schaltgetriebe fahren mit ihrem echten Getriebe, und es lässt sich wie beim Verbrenner einstellen: Getriebeart (Automatik oder DSG), Gangzahl, Übersetzungen und Achse. BMW 330e mit 8-Gang-Automatik (ZF 8HP), VW Golf GTE mit 6-Gang-DSG, Porsche 918 mit 7-Gang-PDK, Ferrari SF90 mit 8-Gang-Doppelkupplung. Vorher war nur ein Gang wählbar. Prius und Yaris zeigen ehrlich ihr eCVT ohne Gänge. ([#179](https://github.com/SwissCheese26/engine-sandbox/issues/179), [#181](https://github.com/SwissCheese26/engine-sandbox/issues/181))
+- Am Handy scrollt die Seite nicht mehr von selbst, wenn der Hinweis „nur im Stand änderbar“ bei der Umwelt oder eine Warnlampe erscheint. ([#179](https://github.com/SwissCheese26/engine-sandbox/issues/179), [#181](https://github.com/SwissCheese26/engine-sandbox/issues/181))
+
 ## 2026-11-29 – Neues Auto aus dem Hauptmenü startet frisch, Leistungskurve für E-Auto und Hybrid, Getriebe in der Werkbank, Cockpit am Handy, Vmax-Begrenzer für jeden Antrieb, EV-Modus rein elektrisch
 
 ### Geändert
