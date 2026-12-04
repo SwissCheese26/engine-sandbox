@@ -1,6 +1,6 @@
 // Prüfzelle: wires workbench, schematic, nameplate, instruments, recorder and console to the
 // simulator and runs the main loop.
-import { BRAKE_MAX_G, EngineSimulator, EvSimulator, HYBRID_MODES, HybridSimulator, TERRAIN_LABELS, hybridModes, VehicleSystems, defaultInputs, evPackKwh, evRpmVmaxKmh, summarize } from "../core/index.ts";
+import { BRAKE_MAX_G, EngineSimulator, EvSimulator, HYBRID_MODES, HybridSimulator, TERRAIN_LABELS, powerVmaxKmh, hybridModes, VehicleSystems, defaultInputs, evPackKwh, evRpmVmaxKmh, summarize } from "../core/index.ts";
 import { RangeEstimator, packKwhLeft, ratedLPer100 } from "./range-estimator.ts";
 import type { EvConfig, EvDriveMode, HybridConfig, HybridMode } from "../core/index.ts";
 import { EvBench } from "./ev-bench.ts";
@@ -70,6 +70,7 @@ export class App {
   /** Hybrid drive (#157): its config (the motors and battery are evCfg) and operating mode. */
   private hyCfg: Readonly<HybridConfig> | null = null;
   private hyMode: HybridMode = "hybrid";
+  private evEmptyUntil = 0;
   private evPanel = new EvStatus();
   /** Werkbank, Elektroantrieb (#108): the E-Tuner plates. */
   private evBench = new EvBench();
@@ -173,7 +174,10 @@ export class App {
     const spd = (kmh: number) => `${Math.round(toUnit("speed", kmh)).toLocaleString("de-DE")} ${prefs().speed}`;
     put(o, "power", `${fmt(sm.peakPowerKw * PS_PER_KW)} PS · ${fmt(sm.peakPowerKw)} kW`);
     put(o, "torque", `${fmt(sm.peakTorqueNm)} Nm bei ${fmt(sm.peakTorqueRpm)} 1/min`);
-    const vm = this.gearbox.gears.vmax;
+    // a hybrid's gearbox spec is its motors' reduction: its Vmax from the engine power and the rpm limit (#174)
+    const hyRpm = this.hyCfg ? d.rpmVmaxKmh : 0;
+    const hyDrag = this.hyCfg ? powerVmaxKmh(d.vehicle, sm.peakPowerKw, d.ev?.gearEfficiency ?? 0.95) : 0;
+    const vm = this.hyCfg ? { kmh: Math.min(hyRpm, hyDrag), limitedBy: hyRpm <= hyDrag ? "limiter" : "power" } : this.gearbox.gears.vmax;
     const gov = d.state.speedLimitKmh;
     put(o, "vmax", !vehicle || !vm ? "auf dem Rollenprüfstand" : gov !== null && gov < vm.kmh ? `${spd(gov)}, begrenzt durch Begrenzer`
       : `${spd(vm.kmh)}, begrenzt durch ${vm.limitedBy === "limiter" ? "Motordrehzahl" : "Luftwiderstand"}`);
@@ -235,6 +239,7 @@ export class App {
     const on = !!evNow;
     this.cell.dataset.drive = on ? "ev" : "ice";
     this.root.dataset.drive = on ? "ev" : "ice";
+    this.cell.toggleAttribute("data-hybrid", !!hyNow);
     this.console.setElectric(on);
     this.gauges.setElectric(ev as EvConfig | null);
     this.gearbox.el.dataset.drive = on ? "ev" : "ice";
@@ -252,8 +257,8 @@ export class App {
     const d = this.gearbox.drivetrain;
     if (!d.setEv(t.ev)) return false;
     d.setVehicleParams({ massKg });
-    // Vmax limiter of the Werkbank (null: the rotor speed limits)
-    d.setSpeedLimit(t.governorKmh);
+    // Vmax limiter of the Werkbank (null: the rotor speed limits); a hybrid keeps the Fahrzeug-Platte's (#174)
+    if (!d.hybrid) d.setSpeedLimit(t.governorKmh);
     if (d.tyre.type !== t.tuning.tyre) d.setTyre({ ...d.tyre, type: t.tuning.tyre });
     this.gearbox.vehiclePanel.sync();
     return true;
@@ -850,7 +855,12 @@ export class App {
       if (this.wasRunning && !s.running && tankEmpty) this.fuelStall = true;
       if (s.running || !tankEmpty) this.fuelStall = false;
       this.wasRunning = s.running;
-      this.toasts.update({ state: s, outOfFuel: this.fuelStall, gearbox: this.inputs.dynoMode === "vehicle" ? this.gearbox.drivetrain.state : undefined, tyre: this.inputs.dynoMode === "vehicle" ? this.gearbox.drivetrain.state : undefined }, now, getSettings().limitHints === "toast");
+      // EV mode ran the battery empty: the strategy drives as Hybrid (#176), the mode display follows
+      if (this.hyCfg && this.hyMode === "ev" && this.evSim?.state.hybrid?.mode === "hybrid") {
+        this.setHybridMode("hybrid");
+        this.evEmptyUntil = now + 6000;
+      }
+      this.toasts.update({ state: s, outOfFuel: this.fuelStall, evEmpty: now < this.evEmptyUntil, gearbox: this.inputs.dynoMode === "vehicle" ? this.gearbox.drivetrain.state : undefined, tyre: this.inputs.dynoMode === "vehicle" ? this.gearbox.drivetrain.state : undefined }, now, getSettings().limitHints === "toast");
       if (this.inputs.dynoMode === "vehicle") this.gearbox.update(this.console.brakeHeld);
       {
         const ds = this.gearbox.drivetrain.state;

@@ -134,6 +134,11 @@ describe("toastInputs", () => {
     ]);
     expect(inputs[0]!.text).toContain("Pleuelabriss");
   });
+  test("EV mode ran the battery empty: a calm note shown even with the setting off", () => {
+    const inputs = toastInputs({ state: state({}), outOfFuel: false, evEmpty: true });
+    expect(inputs.map((i) => [i.key, i.severity, !!i.always, i.text])).toEqual([["ev-empty", "info", true, "Akku leer – Hybridmodus"]]);
+    expect(new ToastQueue().sync(inputs, 0, false).added.map((t) => t.key)).toEqual(["ev-empty"]);
+  });
 });
 
 describe("settings: Hinweise and Ton", () => {

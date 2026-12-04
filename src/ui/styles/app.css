@@ -72,6 +72,12 @@ kbd {
 [hidden] {
   display: none !important;
 }
+/* Live text that comes and goes while driving keeps its space (#175): on phones the page scrolls, and a line appearing
+   or vanishing above what one reads moved the page (scroll anchoring) or the content (no anchoring, Safari). */
+.keep-space[hidden] {
+  display: revert !important;
+  visibility: hidden;
+}
 
 /* ── Cell grid ─────────────────────────────────────────────────────────── */
 .cell {
@@ -1641,6 +1647,7 @@ kbd {
 }
 .gearbox__drive {
   display: grid;
+  grid-template-areas: "gear" "shift" "keys" "note";
   justify-items: center;
   gap: var(--space-2);
 }
@@ -1694,14 +1701,11 @@ kbd {
   gap: var(--space-2);
 }
 .gearbox__notes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
 }
-.gearbox__notes:not(:has(> :not([hidden]))) {
-  display: none;
-}
+/* governor, tyre and gearbox-oil note share one reserved cell (.keep-space, #175) */
 .gearbox__notes .note {
+  grid-area: 1 / 1;
   margin: 0;
 }
 @media (max-width: 1100px) {
@@ -1723,8 +1727,9 @@ kbd {
   font-size: var(--fs-14);
   font-weight: 600;
 }
-.gearbox__wheelie[hidden] {
-  display: none;
+/* the three drive notes share one reserved row (.keep-space, #175) */
+.gearbox__drive > .gearbox__wheelie {
+  grid-area: note;
 }
 /* Gänge & Zugkraft (issue #14): ratio editor and traction diagram, full row under the Getriebe-Pult */
 .gears {

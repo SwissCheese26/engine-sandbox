@@ -159,7 +159,8 @@ export class EvBench {
     for (const f of EV_FIELDS) {
       const row = this.rows.get(f.key)!;
       const v = this.values[f.key] ?? "";
-      row.hidden = !!t && !!f.visible && !f.visible(t);
+      // a hybrid's Vmax limiter sits on the Fahrzeug-Platte with the engine's (#174): its rpm limit is the engine's
+      row.hidden = (!!t && !!f.visible && !f.visible(t)) || (f.key === "vmaxKmh" && !!this.car?.setup.hybrid);
       if (f.kind === "number") {
         const n = Number(v);
         const slider = row.querySelector<HTMLInputElement>("input[type=range]")!;
@@ -191,7 +192,9 @@ export class EvBench {
     this.put("mass", `${fmt(car.setup.vehicle.massKg + p.deltaKg)} kg (${p.deltaKg >= 0 ? "+" : "−"}${fmt(Math.abs(p.deltaKg))})`);
     this.put("limit", LIMIT_LABEL[p.limit]);
     const top = evTopSpeed(car.setup, p);
-    this.put("vmax", `${fmt(top.kmh)} km/h, begrenzt durch ${VMAX_BY_LABEL[top.by]}`);
+    const hy = car.setup.hybrid;
+    // a hybrid's Vmax is the engine's (Motor summary); here its electric top speed (EV mode, #176)
+    this.put("vmax", hy ? `elektrisch bis ${fmt(hy.evMaxKmh)} km/h (Betriebsart EV)` : `${fmt(top.kmh)} km/h, begrenzt durch ${VMAX_BY_LABEL[top.by]}`);
     this.put("t100", "…");
     this.put("range", "…");
     if (!this.out.note!.textContent) this.put("note", p.notes.join(" "));

@@ -90,7 +90,7 @@ export class GearPlate {
           <button type="button" class="btn btn--small" data-control="gear-grade" title="Gänge zwischen 1. und höchstem Gang neu verteilen">Abstufen</button>
         </div>
         <div class="gears__grid" data-out="gear-inputs"></div>
-        <p class="vehicle__hint" data-out="gear-lock" role="status" hidden></p>
+        <p class="vehicle__hint keep-space" data-out="gear-lock" role="status" hidden>${GEAR_LOCKED_HINT}</p>
         <p class="vehicle__hint" data-out="gear-msg" role="status"></p>
       </div>
       </div>
@@ -351,8 +351,10 @@ export class GearPlate {
       this.setLocked(locked);
     }
     const hint = gearLockHint(!locked, !!d.state.parkingBrake);
-    if (hint !== this.lockEl.textContent || this.lockEl.hidden !== !hint) {
-      this.lockEl.textContent = hint;
+    // no hint: the hidden line keeps a text and with it its height (.keep-space, #175)
+    const text = hint || GEAR_LOCKED_HINT;
+    if (text !== this.lockEl.textContent || this.lockEl.hidden !== !hint) {
+      this.lockEl.textContent = text;
       this.lockEl.hidden = !hint;
       this.lockEl.classList.toggle("is-held", hint === GEAR_HELD_HINT);
     }

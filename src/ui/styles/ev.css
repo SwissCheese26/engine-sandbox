@@ -357,8 +357,9 @@
   }
 }
 
-/* the Vmax limiter of an electric car is set on the Werkbank (Getriebe und Vmax): no second one on the Fahrzeug-Platte */
-.cell[data-drive="ev"] :is(label:has([data-control="speed-limit"]), [data-out="governor-calc"]) {
+/* the Vmax limiter of an electric car is set on the Werkbank (Getriebe und Vmax): no second one on the Fahrzeug-Platte;
+   a hybrid's is the engine's, on the Fahrzeug-Platte (#174) */
+.cell[data-drive="ev"]:not([data-hybrid]) :is(label:has([data-control="speed-limit"]), #gb-limit-hint, [data-out="governor-calc"]) {
   display: none;
 }
 
@@ -375,6 +376,20 @@
     white-space: normal;
     text-align: center;
     overflow-wrap: anywhere;
+  }
+  /* a fixed line per part (#175): a value growing by a digit never re-wraps the caption, so the cluster keeps its
+     height and the page below it does not move while driving */
+  .ck-mini__cap,
+  .ck-mini__unit {
+    display: block;
+  }
+  .ck__trip :is(dt, dd) {
+    white-space: nowrap;
+  }
+  .ck__trip dd {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .ck__ev [data-ck="ev-mode"] {
     min-height: 44px;

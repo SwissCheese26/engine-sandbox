@@ -24,7 +24,7 @@ const PEDAL_ZERO = 0.1;
 
 export const HYBRID_MODES: Record<HybridMode, { label: string; hint: string }> = {
   hybrid: { label: "Hybrid", hint: "Automatisch: elektrisch anfahren, Motor bei Bedarf" },
-  ev: { label: "EV", hint: "Elektrisch, solange Akku und Tempo reichen" },
+  ev: { label: "EV", hint: "Rein elektrisch bis zur E-Höchstgeschwindigkeit, der Motor bleibt aus; Akku leer → Hybrid" },
   sport: { label: "Sport", hint: "Motor läuft immer, volle Boost-Leistung" },
   charge: { label: "Laden", hint: "Motor lädt den Akku bis zum oberen Ladefenster" },
   ice: { label: "Nur Verbrenner", hint: "Nur der Motor treibt an: kein E-Boost, kein elektrisches Fahren, keine Rekuperation" },
@@ -72,6 +72,8 @@ export class HybridSimulator extends EvSimulator {
   private eGear = 1;
   private gearT = 0;
   private perf = false;
+  /** EV mode ran the battery empty: the strategy drives as Hybrid until another mode is picked. */
+  private evEmpty = false;
   private hs: HybridState | null = null;
 
   constructor(ev: EvConfig, public hy: HybridConfig, engine: EngineSimulator | EngineConfig) {
@@ -88,6 +90,7 @@ export class HybridSimulator extends EvSimulator {
     this.on = false;
     this.onT = this.startT = this.ePedal = this.eI = this.gearT = 0;
     this.eGear = 1;
+    this.evEmpty = false;
     this.hs = null;
   }
 
@@ -166,9 +169,13 @@ export class HybridSimulator extends EvSimulator {
     const L = this.link;
     const topo = hy.topology;
     const allowed = hybridModes(hy);
-    const mode: HybridMode = allowed.includes(input.hybridMode ?? "hybrid") ? (input.hybridMode ?? "hybrid") : "hybrid";
+    let mode: HybridMode = allowed.includes(input.hybridMode ?? "hybrid") ? (input.hybridMode ?? "hybrid") : "hybrid";
     const prev = this.state;
     const soc = this.battery.soc;
+    // EV mode is purely electric; below socMin it hands over to Hybrid (state.hybrid.mode, the UI follows) [hybrid.md §3]
+    this.evEmpty = mode === "ev" && (this.evEmpty || soc < this.hy.socMin);
+    if (this.evEmpty) mode = "hybrid";
+    const evOnly = mode === "ev";
     const ready = !!input.ignition && soc > 0;
     const pedal = clamp(fin(input.pedal, 0), 0, 1);
     const brake = clamp(c.brake ?? 0, 0, 1);
@@ -222,11 +229,13 @@ export class HybridSimulator extends EvSimulator {
       const over = pDem > evKw * 1000 || kmh > evKmh || kick;
       const need = socLow || mode === "sport" || (mode === "charge" && soc < hy.socMax) || (!hy.plugIn && soc < target - 0.12);
       const stopped = v < 0.3 && !drive;
-      wantOn = need || ice || (mode === "ev" ? kick || kmh > hy.evMaxKmh : over) || (this.on && this.onT < ENGINE_MIN_ON_S && !stopped);
+      wantOn = need || ice || over || (this.on && this.onT < ENGINE_MIN_ON_S && !stopped);
       // with the engine running it stays on until the demand falls well below the threshold (hysteresis)
       if (this.on && !wantOn && !stopped && drive && pDem > 0.7 * evKw * 1000) wantOn = true;
       if (stopped && !(socLow || mode === "charge" || mode === "sport" || ice)) wantOn = topo === "power-split" && soc < hy.socMin + 0.02;
     }
+    // EV mode: the engine stays off, neither kick-down nor speed nor a lower SoC start it
+    if (evOnly) wantOn = false;
     if (wantOn && !this.on) {
       this.on = true;
       this.onT = 0;
@@ -301,7 +310,9 @@ export class HybridSimulator extends EvSimulator {
       dcKw = (rest > 0 ? -rest * GEN_EFFICIENCY : -rest / GEN_EFFICIENCY) / 1000;
     } else if (geared && coupled && nCoupled <= lim) {
       // above the limiter in top gear the engine cuts (no torque through a locked clutch)
-      refNm = tE / belt;
+      // reflected to the reference shaft (F = T·i·η / r, vehicle.md §6): motor 0 need not be the reference motor once
+      // the E-Tuner adds axle motors (#174), so not simply tE / belt
+      refNm = (tE * ratio) / shaft.ratio;
       toWheelW = (tE * ratio * eta * v) / r;
     }
     const fE = (refNm * shaft.ratio * eta) / r;
@@ -311,6 +322,8 @@ export class HybridSimulator extends EvSimulator {
     let dem = drive ? want - fE : 0;
     if (topo === "mild" && !es.running) dem = Math.min(dem, 0);
     if (soc < hy.socMin - 0.03) dem = Math.min(dem, 0);
+    // EV mode: no drive force above the electric top speed (faded over the last 2 km/h)
+    if (evOnly && dem > 0) dem *= clamp((hy.evMaxKmh - kmh) / 2, 0, 1);
     // "Nur Verbrenner": no boost and no electric driving. P2 / mild: the motor idles along. Power-split: MG2 may only
     // pass on what MG1 generates (the electric path of the e-CVT, battery-neutral) [hybrid.md §2.2, §3]
     // (MG1's bus power of this step × η of MG2 and its inverter; at a crawl at least ICE_LAUNCH_W, so the launch

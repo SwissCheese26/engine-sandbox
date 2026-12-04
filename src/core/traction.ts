@@ -61,6 +61,13 @@ export function drivingResistanceN(v: VehicleParams, kmh: number, env: TractionE
   return v.massKg * G * (v.rollingResistance * Math.cos(th) + Math.sin(th)) + 0.5 * (env.airDensityKgM3 ?? 1.2) * v.dragCoefficient * v.frontalAreaM2 * ms * ms;
 }
 
+/** Speed at which the power at the wheel (P·η) just covers the driving resistance, km/h (level road, vehicle.md §6). */
+export function powerVmaxKmh(v: VehicleParams, powerKw: number, eta: number, env: TractionEnv = {}): number {
+  let kmh = 1;
+  while (kmh < 1000 && drivingResistanceN(v, kmh + 1, env) * ((kmh + 1) / 3.6) <= powerKw * 1000 * eta) kmh += 1;
+  return kmh;
+}
+
 /** Linear interpolation of the full-load torque, clamped to the ends of the curve. */
 function torqueAt(curve: readonly { rpm: number; torqueNm: number }[], rpm: number): number {
   if (rpm <= curve[0]!.rpm) return curve[0]!.torqueNm;

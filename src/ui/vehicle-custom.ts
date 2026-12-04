@@ -4,7 +4,7 @@
 // signature of the setup it was built from (a newly built own vehicle starts from its own factory state).
 // Pure module (no DOM); the storage is passed in, so it is unit-tested.
 import {
-  AFTERMARKET_OIL_COOLER_WK, GEARBOX_THERMAL, GEAR_COUNT_MIN, GEAR_RATIO_MAX, GEAR_RATIO_MIN, SPEED_INDEX, SPEED_LIMIT_OPTIONS, TYRE_TYPES, VEHICLES, gearboxThermalKind,
+  AFTERMARKET_OIL_COOLER_WK, GEARBOX_THERMAL, GEAR_COUNT_MIN, GEAR_RATIO_MAX, GEAR_RATIO_MIN, SPEED_INDEX, SPEED_LIMIT_RANGE, TYRE_TYPES, VEHICLES, gearboxThermalKind,
 } from "../core/index.ts";
 import { customSetup, loadOwnVehicle } from "./sandbox-setup.ts";
 import type { CarSetup, Drivetrain, DriveLayout, GearboxType, TyreSetup, VehicleKind, VehicleParams } from "../core/index.ts";
@@ -126,8 +126,8 @@ export function parseCustom(raw: unknown): VehicleCustom | null {
     if (Object.keys(body).length) out.body = body;
   }
   if (inRange(r.tankL, TANK_RANGE)) out.tankL = r.tankL;
-  // only the governor settings the select offers
-  if (r.speedLimitKmh === null || (isNum(r.speedLimitKmh) && SPEED_LIMIT_OPTIONS.includes(r.speedLimitKmh))) out.speedLimitKmh = r.speedLimitKmh as number | null;
+  // only governor settings the slider offers
+  if (r.speedLimitKmh === null || (isNum(r.speedLimitKmh) && r.speedLimitKmh >= SPEED_LIMIT_RANGE.min && r.speedLimitKmh <= SPEED_LIMIT_RANGE.max)) out.speedLimitKmh = r.speedLimitKmh as number | null;
   if (r.oilCooler === "serie" || r.oilCooler === "zubehoer" || r.oilCooler === "aus") out.oilCooler = r.oilCooler;
   return out;
 }

@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { AFTERMARKET_OIL_COOLER_WK, Drivetrain, gradedRatios, summarize } from "../../src/core/index.ts";
 import type { CarSetup } from "../../src/core/index.ts";
 import { defaultConfig } from "../../src/data/presets.ts";
+import { libraryConfig } from "../../src/data/engine-library.ts";
 import { VEHICLE_LIBRARY } from "../../src/data/vehicle-library.ts";
 import { OWN_VEHICLE_KEY, customSetup, defaultCustom } from "../../src/ui/sandbox-setup.ts";
 import {
@@ -142,6 +143,27 @@ describe("own changes stay with their vehicle", () => {
     expect(d.gearbox.ratios).toEqual(f.gearbox.ratios);
     expect(d.tyre).toEqual(f.tyre);
     expect(d.vehicle.frontalAreaM2).toBe(2.1);
+  });
+
+  // #174: the limiter is a slider from 80 km/h up to the car's rpm limit (at most 500 km/h), not a preset list
+  test("governor: any value of the slider range is kept, outside it is dropped", () => {
+    expect(parseCustom({ kind: "car", speedLimitKmh: 177 })!.speedLimitKmh).toBe(177);
+    expect(parseCustom({ kind: "car", speedLimitKmh: 420 })!.speedLimitKmh).toBe(420);
+    expect(parseCustom({ kind: "car", speedLimitKmh: null })!.speedLimitKmh).toBeNull();
+    expect(parseCustom({ kind: "car", speedLimitKmh: 501 })!.speedLimitKmh).toBeUndefined();
+    expect(parseCustom({ kind: "car", speedLimitKmh: 60 })!.speedLimitKmh).toBeUndefined();
+  });
+
+  test("every library car (combustion, hybrid, electric): the limiter's upper end reaches its factory Vmax, factory governor kept", () => {
+    const short: string[] = [];
+    for (const car of VEHICLE_LIBRARY) {
+      const cfg = car.setup.ev && !car.setup.hybrid ? defaultConfig() : libraryConfig(car.engineId);
+      const d = new Drivetrain(cfg, summarize(cfg));
+      d.applyCar(structuredClone(car.setup));
+      expect(d.state.speedLimitKmh).toBe(car.setup.speedLimitKmh);
+      if (car.factory && d.rpmVmaxKmh < 0.98 * car.factory.vmaxKmh) short.push(`${car.id} ${Math.round(d.rpmVmaxKmh)} < ${car.factory.vmaxKmh}`);
+    }
+    expect(short).toEqual([]);
   });
 
   test("stored data is shape-checked: broken entries and parts are dropped", () => {
