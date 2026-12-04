@@ -13,6 +13,7 @@ _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `
 
 ### Behoben
 
+- Suche und Reiter in der Fahrzeugliste nehmen am Handy wieder die ganze Breite ein und sind gut lesbar. ([#183](https://github.com/SwissCheese26/engine-sandbox/issues/183))
 - Der E-Tuner wählt bei „Maximum“ den passenden Geschwindigkeitsindex der Reifen, über 300 km/h (Y). Stellst du Vmax von Hand über die Reifenfreigabe, kommt ein Hinweis mit Knopf für den passenden Index. ([#150](https://github.com/SwissCheese26/engine-sandbox/issues/150), [#180](https://github.com/SwissCheese26/engine-sandbox/issues/180))
 - Plug-in-Hybride mit Schaltgetriebe fahren mit ihrem echten Getriebe, und es lässt sich wie beim Verbrenner einstellen: Getriebeart (Automatik oder DSG), Gangzahl, Übersetzungen und Achse. BMW 330e mit 8-Gang-Automatik (ZF 8HP), VW Golf GTE mit 6-Gang-DSG, Porsche 918 mit 7-Gang-PDK, Ferrari SF90 mit 8-Gang-Doppelkupplung. Vorher war nur ein Gang wählbar. Prius und Yaris zeigen ehrlich ihr eCVT ohne Gänge. ([#179](https://github.com/SwissCheese26/engine-sandbox/issues/179), [#181](https://github.com/SwissCheese26/engine-sandbox/issues/181))
 - Am Handy scrollt die Seite nicht mehr von selbst, wenn der Hinweis „nur im Stand änderbar“ bei der Umwelt oder eine Warnlampe erscheint. ([#179](https://github.com/SwissCheese26/engine-sandbox/issues/179), [#181](https://github.com/SwissCheese26/engine-sandbox/issues/181))
