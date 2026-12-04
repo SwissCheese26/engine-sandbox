@@ -27,11 +27,11 @@
  * At the top end (4 big motors, 200 kWh, 800 V, max current) the system reaches ≈ 3000 PS: the pack caps it.
  */
 import {
-  Drivetrain, EvSimulator, START_SOC, TYRE_TYPES, baseRpm, batteryLimits, defaultInputs, drivingResistanceN, electricPowerKw, evInGear, evPackKwh, evRefRatio, evRpmVmaxKmh,
+  Drivetrain, EvSimulator, START_SOC, TYRE_TYPES, baseRpm, batteryLimits, SPEED_INDEX, tyreRatedKmh, defaultInputs, drivingResistanceN, electricPowerKw, evInGear, evPackKwh, evRefRatio, evRpmVmaxKmh,
   evSystemPowerKw, motorLossKw, motorMaxTorque, nominalV, packMassKg, packOcv, packResistance, currentForPower, stepMotorTemp, summarize, torqueAtCurrent,
   MOTOR_DERATE_C,
 } from "../core/index.ts";
-import type { CarSetup, EvBatteryConfig, EvChemistry, EvConfig, EvMotorConfig, SimInputs, TyreType } from "../core/index.ts";
+import type { CarSetup, SpeedIndex, TyreSetup, EvBatteryConfig, EvChemistry, EvConfig, EvMotorConfig, SimInputs, TyreType } from "../core/index.ts";
 import { defaultConfig } from "./presets.ts";
 
 export const PS_PER_KW = 1000 / 735.49875;
@@ -421,6 +421,18 @@ export function fastestTuning(setup: CarSetup): EvTuning {
     if (t100 < pick.t100) pick = { ...pick, t, t100 };
   }
   return pick.t;
+}
+
+/**
+ * Tyre for a top speed (#150, ECE-R 30 speed indices): the fitted tyre if its rating covers vmaxKmh, else the lowest
+ * index that does; above 300 km/h "(Y)" with the maker's limit set to vmaxKmh (rounded up to 10). Never a lower index.
+ */
+export function matchingTyre(tyre: TyreSetup, vmaxKmh: number): TyreSetup {
+  if (vmaxKmh <= tyreRatedKmh(tyre) + 0.5) return tyre;
+  const letters = (Object.keys(SPEED_INDEX) as SpeedIndex[]).filter((k) => k !== "(Y)" && SPEED_INDEX[k] >= vmaxKmh);
+  const speedIndex = letters.sort((a, b) => SPEED_INDEX[a] - SPEED_INDEX[b])[0];
+  const { ratedKmh: _drop, ...rest } = tyre;
+  return speedIndex ? { ...rest, speedIndex } : { ...rest, speedIndex: "(Y)", ratedKmh: Math.ceil(vmaxKmh / 10) * 10 };
 }
 
 export type VmaxBy = "governor" | "rpm" | "drag";

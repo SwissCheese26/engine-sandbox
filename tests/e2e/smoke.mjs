@@ -24,6 +24,7 @@ import { rangeChecks } from "./range.mjs";
 import { resumeSetupChecks } from "./resume-setup.mjs";
 import { smokeFxChecks } from "./smoke-fx.mjs";
 import { swapChecks } from "./swap.mjs";
+import { pickChecks } from "./pick.mjs";
 import { hybridChecks } from "./hybrid.mjs";
 import { powerReadoutChecks } from "./power-readouts.mjs";
 import { newInstanceChecks } from "./new-instance.mjs";
@@ -1115,6 +1116,8 @@ try {
   if (!skipped) await cockpitWidthChecks({ browser, base, outDir, failures, errors });
   // Antriebstausch (#154): uniform control bar for both drives in every view, Tesla drive in the Citaro, V8 in the Model S
   for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await swapChecks({ browser, base, outDir, failures, errors, label, viewport });
+  // #153 / #150: vehicle search by brand, Maximum picks the tyre index (tests/e2e/pick.mjs)
+  for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await pickChecks({ browser, base, failures, errors, label, viewport });
   // Hybrid (#157): Prius in every view, electric start, engine on full throttle, power flow (tests/e2e/hybrid.mjs)
   for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await hybridChecks({ browser, base, outDir, failures, errors, label, viewport });
   // PS und Drehmoment für Verbrenner, Elektro und Hybrid: Prüfzelle, Werkbank, Cockpit (tests/e2e/power-readouts.mjs)

@@ -21,8 +21,10 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-04",
-    title: "Hybrid-Getriebe einstellbar, Zusatzinstrumente für Motor- und E-Leistung und beide Verbräuche",
+    title: "Suche und Marken in den Fahrzeuglisten, Maximum wählt passende Reifen, Hybrid-Getriebe einstellbar, Zusatzinstrumente für Motor- und E-Leistung und beide Verbräuche",
     items: [
+      { kind: "neu", text: "Fahrzeug- und Motorlisten haben ein Suchfeld (Name, Marke, Modell, Motor) und Klassen-Tabs. Die Einträge stehen nach Marke und Modell sortiert, eigene Fahrzeuge und Motoren zuoberst. Das gilt für die Fahrzeug-Platte, den Start-Assistenten, die Motorlisten und den Antriebstausch.", refs: [153, 180] },
+      { kind: "behoben", text: "Der E-Tuner wählt bei „Maximum“ den passenden Geschwindigkeitsindex der Reifen, über 300 km/h (Y). Stellst du Vmax von Hand über die Reifenfreigabe, kommt ein Hinweis mit Knopf für den passenden Index.", refs: [150, 180] },
       { kind: "behoben", text: "Plug-in-Hybride mit Schaltgetriebe fahren mit ihrem echten Getriebe, und es lässt sich wie beim Verbrenner einstellen: Getriebeart (Automatik oder DSG), Gangzahl, Übersetzungen und Achse. BMW 330e mit 8-Gang-Automatik (ZF 8HP), VW Golf GTE mit 6-Gang-DSG, Porsche 918 mit 7-Gang-PDK, Ferrari SF90 mit 8-Gang-Doppelkupplung. Vorher war nur ein Gang wählbar. Prius und Yaris zeigen ehrlich ihr eCVT ohne Gänge.", refs: [179, 181] },
       { kind: "neu", text: "Neue Zusatzinstrumente in jedem Cockpit-Design: Motorleistung, E-Leistung (beim Rekuperieren negativ), Verbrauch Kraftstoff und Verbrauch Strom, in PS oder kW und l/100 km oder mpg wie eingestellt. Verbrenner bekommen Motorleistung und Kraftstoff, E-Autos E-Leistung und Strom, Hybride alle vier. Die Prüfzelle zeigt beide Verbräuche momentan und als Durchschnitt.", refs: [179, 181] },
       { kind: "behoben", text: "Am Handy scrollt die Seite nicht mehr von selbst, wenn der Hinweis „nur im Stand änderbar“ bei der Umwelt oder eine Warnlampe erscheint.", refs: [179, 181] },

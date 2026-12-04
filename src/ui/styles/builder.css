@@ -667,3 +667,7 @@
     display: none;
   }
 }
+/* tyre speed-index hint of the E-Tuner (#150): one-tap fix, 44 px target */
+.evb__tyrehint .btn {
+  min-height: 44px;
+}

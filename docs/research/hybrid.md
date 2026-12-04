@@ -34,9 +34,18 @@ auf dessen Gleichspannungsbus (`link.dcKw`).
   höchster Gang über 1500 1/min; höchstens alle 0,4 s, Schaltung ohne Zugkraftunterbrechung (Vereinfachung). Über dem
   Begrenzer im höchsten Gang schneidet der Motor ab, das begrenzt Vmax.
 - Der P2-Motor bekommt dieselbe Übersetzung (`EvSimulator.setMotorRatio`), er läuft also durch die Gänge.
-- Getriebe der Bibliothek (#179): BMW 330e ZF 8HP (8-Gang-Wandlerautomatik), VW Golf GTE DQ400E (6-Gang-DSG), Porsche
-  918 Spyder 7-Gang-PDK, Ferrari SF90 8-Gang-DCT (Magna 8DCL900). Getriebeart (Automatik oder DSG), Gangzahl,
-  Übersetzungen und Achse lassen sich wie beim Verbrenner ändern; die Leistungsverzweigung (§2.2) ist ein eCVT ohne Gänge.
+- Getriebe der Bibliothek (#179). Getriebeart (Automatik oder DSG), Gangzahl, Übersetzungen und Achse lassen sich wie
+  beim Verbrenner ändern; die Leistungsverzweigung (§2.2) ist ein eCVT ohne Gänge.
+  - BMW 330e: ZF 8HP (8-Gang-Wandlerautomatik mit P2-Motor). Gänge 5,000/3,200/2,143/1,720/1,314/1,000/0,822/0,640 =
+    8HP50 2. Generation (ZF-Tabelle, https://en.wikipedia.org/wiki/ZF_8HP_transmission). Achse 2,81 [S].
+  - VW Golf GTE: DQ400E (6-Gang-DSG). Veröffentlicht 3,500/2,773/1,852/1,020/0,923/0,840 mit zwei Achsübersetzungen
+    3,750/2,885 (https://gearboxlist.com/volkswagen/dq400e/). Das Modell hat eine Achse, daher stehen eigene
+    Gesamtübersetzungen 3,46/2,05/1,30/0,92/0,76/0,62 × 4,77 in der Bibliothek [S].
+  - Porsche 918 Spyder: 7-Gang-PDK 3,91/2,29/1,58/1,19/0,97/0,83/0,67, Achse 3,09
+    (https://www.ultimatecarpage.com/spec/4792/Porsche-918-Spyder.html).
+  - Ferrari SF90 Stradale: 8-Gang-DCT Magna 8DCL900
+    (https://www.designnews.com/automotive-engineering/ferrari-sf90-stradale-accelerates-through-the-gears-with-magna-s-8-speed-dual-clutch-transmission).
+    Ferrari veröffentlicht keine Übersetzungen: 3,2/2,2/1,68/1,34/1,1/0,92/0,77/0,64 × 4,7 sind Schätzungen [S].
 
 ### 2.2 Leistungsverzweigung (THS)
 
@@ -118,7 +127,7 @@ Verdichtung (13–14) bleibt für den Wirkungsgrad. Turbomotoren: Lader und Lade
 | Toyota Yaris Hybrid | 9,1 / 9,7 s | 176 / 175 km/h (abgeregelt) | 83 / 85 kW |
 | BMW 330e | 5,5 / 5,9 s | 231 / 230 km/h | 211 / 215 kW |
 | VW Golf GTE | 6,5 / 6,7 s | 225 / 225 km/h (abgeregelt) | 187 / 180 kW |
-| Porsche 918 Spyder | 2,7 / 2,6 s | 349 / 345 km/h | 614 / 652 kW |
+| Porsche 918 Spyder | 2,7 / 2,6 s | 344 / 345 km/h | 614 / 652 kW |
 | Ferrari SF90 Stradale | 2,8 / 2,5 s | 339 / 340 km/h | 711 / 735 kW |
 
 **Ausreißer SF90 (+12 %):** Traktion. 1000 PS auf Straßenreifen (μ 1,15 im Modell) gegen die Werksmessung auf

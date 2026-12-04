@@ -3,6 +3,7 @@
 // the workbench's own field definitions, a live summary from the core, and saves it as an own engine
 // (my-engines.ts). Afterwards the engine can be revved on a small engine dyno (rev-stand.ts) or driven in the
 // sandbox (guided start with this engine preselected). The pure logic lives in builder-model.ts.
+import { attachPicker, engineItem, groupsHtml, pickGroups, type PickItem, type Picker } from "./pick-list.ts";
 import { dynoSweep, summarize } from "../core/index.ts";
 import type { EngineConfig, FuelKind, Warning } from "../core/index.ts";
 import { ENGINE_LIBRARY } from "../data/engine-library.ts";
@@ -448,6 +449,9 @@ export class EngineBuilderScreen {
     for (const inp of this.el.querySelectorAll<HTMLInputElement>("input[data-control=name]")) if (inp !== document.activeElement) inp.value = this.customName ? this.cfg.name : "";
   }
 
+  private basePick?: Picker;
+  private baseMine: PickItem[] = [];
+
   private fillBasis() {
     for (const r of this.el.querySelectorAll<HTMLInputElement>("input[name=eb-fuel]")) r.checked = r.value === this.cfg.fuel;
     for (const inp of this.el.querySelectorAll<HTMLInputElement>("input[data-control=name]")) {
@@ -455,16 +459,10 @@ export class EngineBuilderScreen {
       inp.placeholder = autoName(this.cfg);
     }
     const base = this.q<HTMLSelectElement>("[data-control=base]");
-    const mine = loadMyEngines().filter((m) => m.id !== this.editingId);
-    const group = (label: string, items: { id: string; name: string }[]) =>
-      items.length ? `<optgroup label="${esc(label)}">${items.map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</optgroup>` : "";
-    const lib = (pick: (e: (typeof ENGINE_LIBRARY)[number]) => boolean) => ENGINE_LIBRARY.filter(pick).map((e) => ({ id: e.config.id, name: `${e.config.name}${e.cars ? ` – ${e.cars}` : ""}` }));
-    base.innerHTML = `<option value="">Grundausstattung (${this.cfg.fuel === "diesel" ? "Diesel" : "Benziner"})</option>`
-      + group("Eigene Motoren", mine.map((m) => ({ id: m.id, name: m.name })))
-      + group("Diesel", lib((e) => (e.category ?? "car") === "car" && e.config.fuel === "diesel"))
-      + group("Benziner", lib((e) => (e.category ?? "car") === "car" && e.config.fuel === "petrol"))
-      + group("Lkw & Bus", lib((e) => e.category === "commercial"))
-      + group("Motorrad", lib((e) => e.category === "motorcycle"));
+    const mine = loadMyEngines().filter((m) => m.id !== this.editingId).map((m): PickItem => ({ id: m.id, label: m.name, brand: "", cls: "car", mine: true }));
+    this.basePick ??= attachPicker(base, (q, c) => `<option value="">Grundausstattung (${this.cfg.fuel === "diesel" ? "Diesel" : "Benziner"})</option>${groupsHtml(pickGroups([...this.baseMine, ...ENGINE_LIBRARY.map(engineItem)], q, c, "Eigene Motoren"))}`, { classes: ["car", "commercial", "bike"] });
+    this.baseMine = mine;
+    this.basePick.refresh();
     base.value = this.baseId && [...base.options].some((o) => o.value === this.baseId) ? this.baseId : "";
   }
 
