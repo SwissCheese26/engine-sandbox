@@ -31,7 +31,7 @@ import { isTerrain, roadAt } from "./terrain.ts";
 import { DEFAULT_TANK_L, FuelTank } from "./fuel-tank.ts";
 import type { Environment } from "./environment.ts";
 import { NO_SLIP_HEAT, TYRE_HEAT, TYRE_SLIP, blowoutRollingExtra, stepTyreHeat, stepTyreSlipHeat, tyreDamageRate, tyreGripFactor, type TyreHeatClass, type TyreSlipHeat } from "./tyre-heat.ts";
-import { DEFAULT_TYRE, TYRE_TYPES, aquaplaningFactor, compoundFactor, speedRatingKmh, stepTyreTemp, tyreGrip, tyreRadii } from "./tyres.ts";
+import { DEFAULT_TYRE, TYRE_TYPES, aquaplaningFactor, compoundFactor, stepTyreTemp, tyreGrip, tyreRadii, tyreRatedKmh } from "./tyres.ts";
 import type { RoadSurface, TyreSetup } from "./tyres.ts";
 import { brakeStandHoldN, drivenAxleLoadN, wheelieLimitN } from "./vehicle.ts";
 import { converterK, converterTorques } from "./converter.ts";
@@ -526,7 +526,7 @@ export class Drivetrain {
       speedKmh: 0, maxSpeedKmh: 0, t0to100S: null, t0to100Running: null,
       speedLimitKmh, limiting: false, maxSpeedLimited: false, wheelie: false,
       wheelSpin: false, wheelsLocked: false, tyreTempC: this.tyreT, grip: this.currentGrip(),
-      tyreRatingKmh: speedRatingKmh(this.tyreSetup.speedIndex),
+      tyreRatingKmh: tyreRatedKmh(this.tyreSetup),
       assists: { ...this.assistSet }, absActive: false, asrActive: false, espActive: false, launchArmed: false,
       iceWarning: iceWarning(this.env.ambientC), aquaplaning: false, cruise: this.cc.state,
       parkingBrake: false, autoHold: this.autoHoldOn,
@@ -696,7 +696,7 @@ export class Drivetrain {
 
   /** Tyre type, size and speed index: wheel radius, rolling resistance, μ and tyre rating follow (issue #22). */
   setTyre(t: TyreSetup) {
-    this.tyreSetup = { type: t.type, size: { ...t.size }, speedIndex: t.speedIndex };
+    this.tyreSetup = { type: t.type, size: { ...t.size }, speedIndex: t.speedIndex, ...(t.ratedKmh ? { ratedKmh: t.ratedKmh } : {}) };
     this.vehicle = withTyre(this.vehicle, this.tyreSetup);
     this.refreshTyreState();
   }
@@ -791,7 +791,7 @@ export class Drivetrain {
       if (wasCar) this.carAssists = { ...this.assistSet };
       this.setAssists({ asr: false, esp: false });
     } else if (!wasCar) this.setAssists({ ...this.carAssists });
-    this.tyreSetup = { type: car.tyre.type, size: { ...car.tyre.size }, speedIndex: car.tyre.speedIndex };
+    this.tyreSetup = { type: car.tyre.type, size: { ...car.tyre.size }, speedIndex: car.tyre.speedIndex, ...(car.tyre.ratedKmh ? { ratedKmh: car.tyre.ratedKmh } : {}) };
     this.vehicle = withTyre({ ...car.vehicle }, this.tyreSetup);
     // load (issue #31): empty mass from the setup, gross mass for "voll"
     this.emptyKg = car.vehicle.massKg;
@@ -833,7 +833,7 @@ export class Drivetrain {
   private refreshTyreState() {
     if (!this.st) return;
     this.st.grip = this.currentGrip();
-    this.st.tyreRatingKmh = speedRatingKmh(this.tyreSetup.speedIndex);
+    this.st.tyreRatingKmh = tyreRatedKmh(this.tyreSetup);
     this.st.tyreTempC = this.treadC();
   }
 

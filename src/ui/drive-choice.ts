@@ -5,12 +5,13 @@
 //   range extender, #157).
 import type { DriveSpec, VehicleKind } from "../core/index.ts";
 import { driveMassKg, engineDrive, factoryDrive, mildHybridDrive, rangeExtenderDrive, withDrive } from "../data/drive-swap.ts";
-import { ENGINE_LIBRARY, type LibraryEngine } from "../data/engine-library.ts";
+import { ENGINE_LIBRARY } from "../data/engine-library.ts";
 import { tuneEv } from "../data/ev-tuning.ts";
 import { VEHICLE_LIBRARY, type LibraryCar } from "../data/vehicle-library.ts";
 import { clearEvTuning, loadEvTuning } from "./ev-tuning-store.ts";
 import { clearCustom, type Store as FullStore } from "./vehicle-custom.ts";
 import { loadMyEngines, resolveEngine } from "./my-engines.ts";
+import { carItem, engineItem, groupsHtml, pickGroups, type PickClass, type PickItem } from "./pick-list.ts";
 
 export const DRIVE_KEY = "pruefzelle.drive";
 
@@ -55,23 +56,21 @@ export function carWithDrive(car: LibraryCar, id: string): LibraryCar {
   return { ...car, id: `${car.id}@${id}`, engineId: d.engineId ?? "", setup: withDrive(car, d.spec) };
 }
 
-/** <option>s of the Antrieb select: factory (unless null), own engines, electric drives, library engines by class. */
-export function driveOptionsHtml(factoryLabel: string | null = "Werksantrieb"): string {
-  const opt = (v: string, t: string) => `<option value="${esc(v)}">${esc(t)}</option>`;
-  const group = (label: string, items: string[]) => (items.length ? `<optgroup label="${label}">${items.join("")}</optgroup>` : "");
-  const lib = (pick: (e: LibraryEngine) => boolean) => ENGINE_LIBRARY.filter(pick).map((e) => opt(e.config.id, `${e.config.name}${e.cars ? ` – ${e.cars}` : ""}`));
-  const cat = (e: LibraryEngine) => e.category ?? "car";
+/** Entries of the Antrieb list (#153): own engines, hybrid kits and drives, electric drives, library engines. */
+export function driveItems(factoryLabel: string | null = "Werksantrieb"): PickItem[] {
+  const kit = (id: string, label: string): PickItem => ({ id, label, brand: "Umbau mit dem eigenen Motor", cls: "hybrid" });
   return [
-    factoryLabel === null ? "" : opt("", factoryLabel),
-    group("Eigene Motoren", loadMyEngines().map((e) => opt(e.id, e.name))),
+    ...loadMyEngines().map((e): PickItem => ({ id: e.id, label: e.name, brand: "", cls: "car", mine: true })),
     // shortcut: own vehicles (wizard, factoryLabel null) get no hybrid drive yet – their setup has no hybrid path
-    factoryLabel === null ? "" : group("Hybrid", [opt("mild", "48-V-Mildhybrid mit dem eigenen Motor"), opt("rex", "Range Extender: eigener Motor lädt, E-Antrieb (i3-Klasse)"), ...HY_CARS().map((c) => opt(`hy:${c.id}`, `Hybrid: ${c.name}`))]),
-    group("Elektro", EV_CARS().flatMap((c) => [opt(`ev:${c.id}`, `Elektro: ${c.name}`), ...(loadEvTuning(c) ? [opt(`evt:${c.id}`, `Elektro: ${c.name} (E-Tuner)`)] : [])])),
-    group("Diesel", lib((e) => cat(e) === "car" && e.config.fuel === "diesel")),
-    group("Benziner", lib((e) => cat(e) === "car" && e.config.fuel === "petrol")),
-    group("Lkw & Bus", lib((e) => cat(e) === "commercial")),
-    group("Motorrad", lib((e) => cat(e) === "motorcycle")),
-  ].join("");
+    ...(factoryLabel === null ? [] : [kit("mild", "48-V-Mildhybrid mit dem eigenen Motor"), kit("rex", "Range Extender: eigener Motor lädt, E-Antrieb (i3-Klasse)"), ...HY_CARS().map((c) => carItem(c, `Hybrid: ${c.name}`, `hy:${c.id}`))]),
+    ...EV_CARS().flatMap((c) => [carItem(c, `Elektro: ${c.name}`, `ev:${c.id}`), ...(loadEvTuning(c) ? [carItem(c, `Elektro: ${c.name} (E-Tuner)`, `evt:${c.id}`)] : [])]),
+    ...ENGINE_LIBRARY.map(engineItem),
+  ];
+}
+
+/** <option>s of the Antrieb select: factory (unless null), then own engines and the brands A–Z, filtered by search and class. */
+export function driveOptionsHtml(factoryLabel: string | null = "Werksantrieb", query = "", cls: PickClass | "" = ""): string {
+  return (factoryLabel === null ? "" : `<option value="">${esc(factoryLabel)}</option>`) + groupsHtml(pickGroups(driveItems(factoryLabel), query, cls, "Eigene Motoren"));
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">;

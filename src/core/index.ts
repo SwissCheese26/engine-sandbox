@@ -48,7 +48,7 @@ export { BUS_AUTOMATIC, TRUCK_AMT, isCommercialKind, isMotorcycleKind } from "./
 export { engineBrakeTorqueNm } from "./engine-brake.ts";
 export type { EngineBrakeConfig } from "./types.ts";
 export {
-  TYRE_TYPES, SPEED_INDEX, DEFAULT_TYRE, SLIDE_FACTOR, PEAK_SLIP, tyreForceFactor, tyreGrip, tyreRadii, tyreTempFactor, speedRatingKmh,
+  TYRE_TYPES, SPEED_INDEX, DEFAULT_TYRE, SLIDE_FACTOR, PEAK_SLIP, tyreForceFactor, tyreGrip, tyreRadii, tyreTempFactor, speedRatingKmh, tyreRatedKmh,
   formatTyreSize, parseTyreSize,
 } from "./tyres.ts";
 export type { TyreType, RoadSurface, SpeedIndex, TyreSize, TyreSetup, TyreTypeSpec } from "./tyres.ts";

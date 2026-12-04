@@ -1,8 +1,9 @@
 // Werkbank, Elektroantrieb (#108, review of #115): the E-Tuner as plates of the Werkbank. It replaces the combustion
 // plates while an electric car is loaded and uses the same field rows (label, slider, value, unit, effect line) and
 // a summary plate. The tuning is applied at standstill and stored per vehicle by the app (ev-tuning-store.ts).
+import { tyreRatedKmh, type TyreSetup } from "../core/index.ts";
 import type { LibraryCar } from "../data/vehicle-library.ts";
-import { LIMIT_LABEL, PS_PER_KW, VMAX_BY_LABEL, estimateEvAsync, evTopSpeed, evTuningOf, fastestTuning, tuneEv, withMotorType, type EvTuning, type MotorAxleKey, type TunedEv } from "../data/ev-tuning.ts";
+import { LIMIT_LABEL, PS_PER_KW, VMAX_BY_LABEL, estimateEvAsync, evTopSpeed, evTuningOf, fastestTuning, matchingTyre, tuneEv, withMotorType, type EvTuning, type MotorAxleKey, type TunedEv } from "../data/ev-tuning.ts";
 import { EV_FIELDS, EV_GROUPS, formValue, readForm, type EvField } from "./ev-fields.ts";
 import { clamp, fmt, parseNumber, snap } from "./format.ts";
 import { prefs } from "./settings.ts";
@@ -25,6 +26,12 @@ export class EvBench {
   private estRun: { cancel(): void } | null = null;
   /** Set by the app: apply a tuned configuration (mass, tyre, stored per vehicle); false while the car moves. */
   onTune: (t: TunedEv, massKg: number) => boolean = () => false;
+  /** Set by the app (#150): the vehicle's fitted tyre, and fit another one (false while the car moves). */
+  getTyre: () => TyreSetup | null = () => null;
+  setTyre: (t: TyreSetup) => boolean = () => false;
+  private hint!: HTMLElement;
+  /** "Maximum" was pressed: fit the matching speed index together with the tuning. */
+  private autoTyre = false;
   /** Set by the app: "Auf Werkszustand" (forget the tuning of this vehicle); false while the car moves. */
   onFactory: () => boolean = () => false;
 
@@ -45,8 +52,17 @@ export class EvBench {
     const { el: sum, out } = summaryPlate("ev", [["motor", "Je Motor"], ["continuous", "Dauerleistung"], ["inverter", "Wechselrichter"]]);
     this.out = out;
     el.append(sum);
+    // #150: gentle hint when the tuned Vmax exceeds the tyre's speed index, with a one-tap fix
+    this.hint = document.createElement("p");
+    this.hint.className = "evb__note evb__tyrehint";
+    this.hint.hidden = true;
+    this.hint.setAttribute("role", "status");
+    this.hint.innerHTML = `<span></span> <button type="button" class="btn btn--small">Passenden Index wählen</button>`;
+    this.hint.querySelector("button")!.addEventListener("click", () => this.fixTyre());
+    sum.querySelector(".evb__note")!.after(this.hint);
     sum.querySelector("[data-control=tune-max]")!.addEventListener("click", () => {
       this.fill(fastestTuning(this.car!.setup));
+      this.autoTyre = true;
       this.scheduleApply();
     });
     sum.querySelector("[data-control=tune-reset]")!.addEventListener("click", () => {
@@ -195,6 +211,7 @@ export class EvBench {
     const hy = car.setup.hybrid;
     // a hybrid's Vmax is the engine's (Motor summary); here its electric top speed (EV mode, #176)
     this.put("vmax", hy ? `elektrisch bis ${fmt(hy.evMaxKmh)} km/h (Betriebsart EV)` : `${fmt(top.kmh)} km/h, begrenzt durch ${VMAX_BY_LABEL[top.by]}`);
+    this.showHint(top.kmh);
     this.put("t100", "…");
     this.put("range", "…");
     if (!this.out.note!.textContent) this.put("note", p.notes.join(" "));
@@ -216,6 +233,29 @@ export class EvBench {
     if (!this.preview || !this.car) return;
     const p = this.preview;
     if (!this.onTune(p, this.car.setup.vehicle.massKg + p.deltaKg)) this.put("note", "Erst anhalten, dann lässt sich das Auto umbauen.");
+    else if (this.autoTyre) this.fixTyre();
+    this.autoTyre = false;
+  }
+
+  /** The tuned Vmax of the form (the limiter included), km/h. */
+  private vmax(): number {
+    return evTopSpeed(this.car!.setup, tuneEv(this.car!.setup.ev!, this.read(), this.radius())).kmh;
+  }
+
+  /** Fits the tyre index that covers the tuned Vmax (#150). */
+  private fixTyre() {
+    const tyre = this.getTyre();
+    if (!this.car || !tyre) return;
+    const fit = matchingTyre(tyre, this.vmax());
+    if (fit !== tyre && !this.setTyre(fit)) this.put("note", "Erst anhalten, dann lässt sich der Reifen wechseln.");
+    this.showHint(this.vmax());
+  }
+
+  private showHint(vmaxKmh: number) {
+    const tyre = this.getTyre();
+    const over = !!tyre && vmaxKmh > tyreRatedKmh(tyre) + 0.5;
+    this.hint.hidden = !over;
+    if (over) this.hint.firstElementChild!.textContent = `Reifen nur bis ${fmt(tyreRatedKmh(tyre!))} km/h – passenden Index wählen.`;
   }
 
   private put(k: string, v: string) {
