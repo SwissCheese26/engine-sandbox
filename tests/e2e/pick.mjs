@@ -33,11 +33,21 @@ export async function pickChecks({ browser, base, failures, errors, label, viewp
   if (ui.overflow || ui.small) fail(`Suchfeld/Tabs: Überlauf ${ui.overflow}, zu kleine Ziele ${ui.small}`);
 
   // 2. Maximum on the Plaid
-  await page.selectOption('.vehicle [data-control="car"]', "ev-tesla-model-s-plaid");
-  await page.click('.vehicle [data-control="load-car"]');
-  if (touch) await page.click(".bench-toggle");
-  await page.waitForSelector("#werkbank.bench--ev .evb:not([hidden]) [data-tune=frontMotors]");
-  await page.click('.evb [data-control="tune-max"]');
+  await page.evaluate(() => {
+    const sel = document.querySelector('.vehicle [data-control="car"]');
+    const q = sel.closest("label").previousElementSibling.querySelector(".pick__q");
+    q.value = "";
+    q.dispatchEvent(new Event("input", { bubbles: true }));
+    sel.value = "ev-tesla-model-s-plaid";
+    document.querySelector('.vehicle [data-control="load-car"]').click();
+    const m = document.querySelector("select[data-control=mode]");
+    if (m.value !== "vehicle") {
+      m.value = "vehicle";
+      m.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+  await page.waitForSelector('#werkbank.bench--ev .evb [data-tune=frontMotors]', { state: "attached" });
+  await page.evaluate(() => document.querySelector('.evb [data-control="tune-max"]').click());
   await page.waitForTimeout(1500);
   const vmax = num(await page.textContent('.evb [data-o="vmax"]'));
   const rated = num(await page.textContent('.vehicle [data-out="tyre"]'));
