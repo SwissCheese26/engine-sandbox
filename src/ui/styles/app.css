@@ -2568,6 +2568,7 @@ kbd {
   gap: var(--space-2);
   margin-bottom: var(--space-2);
   min-width: 0;
+  grid-column: 1 / -1; /* full row when the list sits in a grid (vehicle plate: list + "Laden") */
 }
 .pick__q {
   box-sizing: border-box;
@@ -2585,6 +2586,10 @@ kbd {
   min-height: 44px;
   min-width: 44px;
   padding: 0 var(--space-3);
+  border-radius: var(--radius-plate);
+  border: 1px solid var(--alu-shade);
+  background: transparent;
+  color: var(--alu);
   font: inherit;
   cursor: pointer;
 }

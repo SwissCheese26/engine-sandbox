@@ -276,6 +276,15 @@ async function tyreChecks(page, label) {
   if (!/^\d{3}\/\d{2} R\d+ · Ø \d+ mm · Abrollumfang \d,\d\d m$/.test(after.text) || after.text === before.text || !after.text.startsWith(`${next}/`) || after.width !== Number(next))
     failures.push(`${label}: Reifenbreite ändert die Anzeige nicht („${before.text}“ → „${after.text}“, Breite ${after.width})`);
   const vis = await page.isVisible(".vehicle .tyrepick");
+  // search + class tabs span the whole plate (they once got squeezed into the grid column next to "Laden")
+  const pk = await page.evaluate(() => {
+    const pick = document.querySelector(".vehicle .pick");
+    const v = pick?.parentElement?.getBoundingClientRect(); // the row it sits in (max 44rem wide on desktop)
+    const k = pick?.getBoundingClientRect();
+    return v && k && v.width > 0 ? k.width / v.width : null;
+  });
+  if (pk !== null && pk < 0.85) failures.push(`${label}: Suche/Reiter in der Fahrzeug-Platte zu schmal (${pk.toFixed(2)})`);
+  if (vis) await page.locator(".vehicle .pick").first().screenshot({ path: join(outDir, `smoke-${label}-vehicle-pick.png`) });
   if (vis) {
     await page.locator(".vehicle .tyrepick").scrollIntoViewIfNeeded();
     const sz = await page.evaluate(() => {
