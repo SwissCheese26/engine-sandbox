@@ -199,7 +199,7 @@ export class EnvironmentPanel {
           </label>`).join("")}
       </div>
       <p class="vehicle__hint" data-out="air"></p>
-      <p class="vehicle__note" data-out="env-lock" hidden>Umwelt und Assistenten lassen sich nur im Stand ändern.</p>
+      <p class="vehicle__note keep-space" data-out="env-lock" hidden>Umwelt und Assistenten lassen sich nur im Stand ändern.</p>
       <fieldset class="environment__assists">
         <legend>Fahrassistenten</legend>
         ${ASSISTS.map((a) => `

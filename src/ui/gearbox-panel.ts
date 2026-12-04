@@ -379,9 +379,15 @@ export class GearboxPanel {
         : t === "dsg" && t === s.type && isCommercialKind(this.drivetrain.kind) ? `Automatisiertes Schaltgetriebe (AMT), ${n} Gänge`
         : t === "manual" ? `Handschalter, ${n} Gänge` : t === "dsg" ? `Doppelkupplung (DSG), ${n} Gänge` : TYPE_LABEL[t];
     }
-    // only the gearboxes this vehicle can have (car: manual/DSG/CVT, motorcycle: sequential)
-    for (const o of this.typeSel.options) o.hidden = o.disabled = !preset.gearboxes.includes(o.value as GearboxType);
+    // only the gearboxes this vehicle can have (car: manual/DSG/CVT, motorcycle: sequential); a p2 hybrid shifts by
+    // itself (automatic or DSG), a power-split hybrid has its eCVT and nothing to choose (#179)
+    const hy = this.drivetrain.hybrid;
+    const ecvt = !!hy && hy.topology !== "p2" && hy.topology !== "mild";
+    const allowed: readonly GearboxType[] = ecvt ? ["cvt"] : hy ? ["automatic", "dsg", s.type] : preset.gearboxes;
+    for (const o of this.typeSel.options) o.hidden = o.disabled = !allowed.includes(o.value as GearboxType);
+    if (ecvt) this.typeSel.querySelector<HTMLOptionElement>("option[value=cvt]")!.textContent = "eCVT (Leistungsverzweigung, keine Gänge)";
     this.typeSel.value = s.type;
+    this.fdInput.closest("label")!.hidden = ecvt;
     // oil cooler: "Serie", aftermarket air cooler, "Aus" only where the factory has one; none on a shared sump
     const choices = oilCoolerChoices(this.drivetrain);
     const key = choices.join("|");

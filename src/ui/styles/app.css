@@ -2163,8 +2163,10 @@ kbd {
   font-weight: 700;
   letter-spacing: 0.02em;
 }
+/* a lamp that comes and goes keeps its place in the strip (keep-space, #175/#179): no rewrap, the phone does not scroll */
 .lamp[hidden] {
-  display: none;
+  display: inline-flex;
+  visibility: hidden;
 }
 .lamp--red[data-state="on"] {
   color: var(--lamp-red);

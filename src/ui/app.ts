@@ -202,6 +202,12 @@ export class App {
     const ev = this.gearbox.drivetrain.ev;
     const hy = this.gearbox.drivetrain.hybrid;
     if (ev === this.evCfg && hy === this.hyCfg) return;
+    // the same hybrid with another gearbox (#179): the running simulator takes it, the car stays on
+    if (ev === this.evCfg && hy && this.hyCfg && this.evSim instanceof HybridSimulator) {
+      this.evSim.hy = structuredClone(hy) as HybridConfig;
+      this.hyCfg = hy;
+      return;
+    }
     let sameCar = this.evTuning && !!ev && !!this.evSim;
     this.evTuning = false;
     // a newly loaded electric car comes with its stored E-Tuner setup (per vehicle)
@@ -246,7 +252,7 @@ export class App {
     this.gearbox.el.toggleAttribute("data-hybrid", !!hyNow);
     this.info.setElectricVmax(ev ? evRpmVmaxKmh(ev as EvConfig, this.gearbox.drivetrain.vehicle.wheelRadiusM) : null);
     for (const v of this.views.values()) if (v instanceof CockpitView) v.setElectric(ev as EvConfig | null, hyNow);
-    this.gauges.setHybrid(!!hyNow, !!hyNow?.plugIn);
+    this.gauges.setHybrid(!!hyNow);
     // the curve recorder stays for every drive (#51): an electric car's motors, a hybrid's combustion engine
     this.recorder.setElectric(evNow && !hyNow ? (evNow as EvConfig) : null, cur?.name ?? "Elektroantrieb");
     this.toasts.clear();

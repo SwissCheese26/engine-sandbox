@@ -236,10 +236,6 @@
 .ck[data-drive="ev"] :is([data-lamp="oil"], [data-lamp="coolant"], [data-lamp="glow"], [data-lamp="battery"], [data-lamp="gearbox"], [data-lamp="cat"]) {
   display: none;
 }
-/* the extra gauges and the tuning bar under the cluster are combustion add-ons (boost, oil, λ, EGT) */
-.ck[data-drive="ev"] .ck__console {
-  display: none;
-}
 .ck__ev[hidden] {
   display: none !important;
 }

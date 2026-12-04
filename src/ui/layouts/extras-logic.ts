@@ -27,24 +27,38 @@ export interface GaugeContext {
   lean?: boolean;
   /** Engine with a catalyst (#135). */
   cat?: boolean;
+  /** Drive (#179): a combustion engine drives (combustion car, hybrid), electric motors drive (EV, hybrid). */
+  engine?: boolean;
+  electric?: boolean;
 }
 
 /**
  * Boost only on charged engines; the gearbox oil only while a vehicle is on the dyno and the drivetrain reports its
  * temperature (#53, DrivetrainState.gearboxOilC); air pressure and retarder on trucks and buses, AdBlue with SCR,
- * lean on a motorcycle on a curved route (#83); the others always.
+ * lean on a motorcycle on a curved route (#83); engine power and fuel with an engine, electric power and kWh with
+ * motors (#179); the others always.
  */
 export function gaugeAvailable(id: GaugeId, c: GaugeContext): boolean {
+  // a pure electric car (#179) has none of the engine's gauges
+  const ice = c.engine !== false;
   switch (id) {
-    case "boost": return c.turbo;
+    case "boost": return ice && c.turbo;
+    case "oilP":
+    case "oilT":
+    case "lambda":
+    case "egt": return ice;
     case "gearOil": return !!c.gearOil;
     case "tyre": return !!c.tyre;
-    case "intake": return !!c.intake;
+    case "intake": return ice && !!c.intake;
     case "air":
     case "retarder": return !!c.commercial;
-    case "adblue": return !!c.adblue;
+    case "adblue": return ice && !!c.adblue;
     case "lean": return !!c.lean;
-    case "cat": return !!c.cat;
+    case "cat": return ice && !!c.cat;
+    case "icePower":
+    case "fuelCons": return !!c.engine;
+    case "ePower":
+    case "eCons": return !!c.electric;
     default: return true;
   }
 }
@@ -60,6 +74,10 @@ export function gaugeUnavailableHint(id: GaugeId): string {
     case "adblue": return "Nur Diesel mit SCR im Fahrzeug";
     case "lean": return "Nur Motorrad auf einer kurvigen Strecke";
     case "cat": return "Motor ohne Katalysator";
+    case "icePower":
+    case "fuelCons": return "Nur mit Verbrennungsmotor (auch Hybrid)";
+    case "ePower":
+    case "eCons": return "Nur mit Elektro- oder Hybridantrieb";
     default: return "";
   }
 }
@@ -85,7 +103,13 @@ export interface GaugeScale {
 export type GearOilLimits = Pick<GearboxThermalSpec, "warnC" | "protectC" | "damageC">;
 
 /** Scale of a gauge in display units. Limit zones come from EngineLimits (limits.ts), never from the UI. */
-export function gaugeScale(id: GaugeId, lim: EngineLimits, fuel: FuelKind, u: UnitPrefs, gear?: GearOilLimits, sys?: 1 | 2): GaugeScale {
+/** Peak powers for the power gauges (#179), kW: the engine's and the electric system's. */
+export interface DrivePeaks {
+  iceKw: number;
+  eKw: number;
+}
+
+export function gaugeScale(id: GaugeId, lim: EngineLimits, fuel: FuelKind, u: UnitPrefs, gear?: GearOilLimits, sys?: 1 | 2, peaks?: DrivePeaks): GaugeScale {
   const T = (c: number) => toUnit("temp", c, u.temp);
   const P = (b: number) => toUnit("pressure", b, u.pressure);
   switch (id) {
@@ -151,7 +175,32 @@ export function gaugeScale(id: GaugeId, lim: EngineLimits, fuel: FuelKind, u: Un
       return { min: 0, max: 100, major: 25, minor: 12.5, zone: { from: 0, to: 10 } };
     case "lean":
       return { min: -60, max: 60, major: 30, minor: 10 };
+    // #179: engine power 0 … 115 % of its peak; motor output from −30 % (regeneration) to 110 % of the system power
+    case "icePower": {
+      const top = niceTop(toUnit("power", Math.max(20, (peaks?.iceKw ?? 100) * 1.15), u.power));
+      return { min: 0, max: top, major: top / 4, minor: top / 8 };
+    }
+    case "ePower": {
+      const e = Math.max(20, peaks?.eKw ?? 100);
+      const top = niceTop(toUnit("power", e * 1.1, u.power));
+      return { min: -top / 4, max: top, major: top / 4, minor: top / 8 };
+    }
+    // consumption: 0–20 l/100 km (0–40 km/l, 0–80 mpg); 0–50 kWh/100 km (0–80 kWh/100 mi)
+    case "fuelCons": {
+      const top = u.fuel === "mpg" ? 80 : u.fuel === "km/l" ? 40 : 20;
+      return { min: 0, max: top, major: top / 4, minor: top / 8 };
+    }
+    case "eCons": {
+      const top = u.distance === "mi" ? 80 : 50;
+      return { min: 0, max: top, major: top / 4, minor: top / 8 };
+    }
   }
+}
+
+/** Round scale end: 1, 2 or 5 × 10ⁿ at or above v. */
+function niceTop(v: number): number {
+  const p = 10 ** Math.floor(Math.log10(v));
+  return ([1, 2, 5, 10].find((k) => k * p >= v) ?? 10) * p;
 }
 
 /** Raw values of the gauges (base units). */
@@ -174,6 +223,11 @@ export interface GaugeInputs {
   retarderStage?: number;
   adblueShare?: number;
   leanDeg?: number;
+  /** Drive (#179): engine power and motor output, kW (motor − while regenerating); consumption now, l/100 km and kWh/100 km. */
+  icePowerKw?: number;
+  ePowerKw?: number;
+  fuelL100?: number;
+  eKwh100?: number;
 }
 
 /** Display unit of a gauge. */
@@ -187,6 +241,10 @@ export function gaugeUnit(id: GaugeId, u: UnitPrefs): string {
     case "retarder": return "Stufe";
     case "adblue": return "%";
     case "lean": return "°";
+    case "icePower":
+    case "ePower": return u.power;
+    case "fuelCons": return u.fuel;
+    case "eCons": return u.distance === "mi" ? "kWh/100 mi" : "kWh/100 km";
     default: return u.temp;
   }
 }
@@ -208,6 +266,10 @@ export function gaugeValue(id: GaugeId, v: GaugeInputs, u: UnitPrefs): number {
     case "retarder": return v.retarderStage ?? Number.NaN;
     case "adblue": return (v.adblueShare ?? Number.NaN) * 100;
     case "lean": return v.leanDeg ?? Number.NaN;
+    case "icePower": return toUnit("power", v.icePowerKw ?? Number.NaN, u.power);
+    case "ePower": return toUnit("power", v.ePowerKw ?? Number.NaN, u.power);
+    case "fuelCons": return toUnit("fuel", v.fuelL100 ?? Number.NaN, u.fuel);
+    case "eCons": return (v.eKwh100 ?? Number.NaN) * (u.distance === "mi" ? 1.609344 : 1);
   }
 }
 

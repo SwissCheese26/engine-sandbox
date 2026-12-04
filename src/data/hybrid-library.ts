@@ -78,7 +78,7 @@ export const HYBRID_LIBRARY: LibraryCar[] = [
       tyre("standard", 225, 45, 18, "Y"),
       // P2 motor in the 8HP: 80 kW (XtraBoost) / 265 Nm, 7 000 1/min (BMW) [S: speed]; 12 kWh, 352 V (96 s), 135 kg [S]
       ev([motor("pmsm", "rear", 80, 265, 7000, 14, 400)], pack("nmc", 96, 1, 34, 1.4, 7, 1.0), 135),
-      // ZF 8HP ratios and final drive [S]
+      // ratios: ZF 8HP50, 2nd generation (ZF table, en.wikipedia.org/wiki/ZF_8HP_transmission); final drive 2.81 [S]
       { topology: "p2", evMaxKmh: 140, socMin: 0.12, socMax: 0.95, plugIn: true, ratios: [5.0, 3.2, 2.143, 1.72, 1.314, 1.0, 0.822, 0.64], finalDrive: 2.81 },
       "automatic", 40, 230,
     ),
@@ -93,7 +93,8 @@ export const HYBRID_LIBRARY: LibraryCar[] = [
       tyre("standard", 225, 40, 18, "Y"),
       // P2 motor in the DQ400E: 85 kW / 330 Nm (VW) [S: speed]; 13 kWh, 352 V (96 s), 120 kg [S]
       ev([motor("pmsm", "front", 85, 330, 7000, 16.5, 450)], pack("nmc", 96, 1, 37, 1.4, 6.5, 1.0), 120),
-      // DQ400E (6-speed DSG) ratios and final drive [S]
+      // DQ400E 6-speed DSG ratios and single final drive [S]: estimates. Published: 3.500/2.773/1.852/1.020/0.923/0.840 with two
+      // final drives 3.750/2.885 (gearboxlist.com/volkswagen/dq400e); the model has one final drive (hybrid.md §2.1)
       { topology: "p2", evMaxKmh: 130, socMin: 0.12, socMax: 0.95, plugIn: true, ratios: [3.46, 2.05, 1.3, 0.92, 0.76, 0.62], finalDrive: 4.77 },
       "dsg", 40, 225,
     ),
@@ -108,8 +109,8 @@ export const HYBRID_LIBRARY: LibraryCar[] = [
       tyre("uhp", 325, 30, 21, "(Y)"),
       // rear P2 motor 115 kW, front axle motor 95 kW (Porsche) [S: torques, speeds, ratios]; 6.8 kWh, ≈ 540 V, 135 kg [S]
       ev([motor("pmsm", "rear", 115, 210, 9500, 13, 500), motor("pmsm", "front", 95, 210, 16000, 6.3, 450)], pack("nmc", 146, 1, 13, 1.0, 34, 12), 135, 0.08),
-      // 7-speed PDK ratios and final drive [S]
-      { topology: "p2", evMaxKmh: 150, socMin: 0.15, socMax: 0.95, plugIn: true, ratios: [3.91, 2.4, 1.77, 1.39, 1.14, 0.98, 0.89], finalDrive: 3.8 },
+      // 7-speed PDK ratios and final drive (ultimatecarpage.com/spec/4792/Porsche-918-Spyder.html)
+      { topology: "p2", evMaxKmh: 150, socMin: 0.15, socMax: 0.95, plugIn: true, ratios: [3.91, 2.29, 1.58, 1.19, 0.97, 0.83, 0.67], finalDrive: 3.09 },
       "dsg", 70, null,
     ),
     factory: { kerbKg: 1674, kerbNorm: "DIN", t0to100S: 2.6, vmaxKmh: 345, vmaxGoverned: false, powerKw: 652, packKwh: 6.8 },
@@ -123,7 +124,7 @@ export const HYBRID_LIBRARY: LibraryCar[] = [
       tyre("uhp", 315, 30, 20, "(Y)"),
       // MGU-K between engine and 8-speed DCT, two front motors (RAC-e), together 162 kW (Ferrari) [S: split]; 7.9 kWh [S]
       ev([motor("pmsm", "rear", 72, 210, 9000, 15, 500), motor("pmsm", "front", 45, 135, 25000, 9.5, 300), motor("pmsm", "front", 45, 135, 25000, 9.5, 300)], pack("nmc", 200, 1, 11, 1.0, 30, 12), 130, 0.08),
-      // 8-speed DCT ratios and final drive [S]
+      // Magna 8DCL900 8-speed DCT (Magna/Ferrari); ratios and final drive [S]: estimates, Ferrari publishes none
       { topology: "p2", evMaxKmh: 135, socMin: 0.15, socMax: 0.95, plugIn: true, ratios: [3.2, 2.2, 1.68, 1.34, 1.1, 0.92, 0.77, 0.64], finalDrive: 4.7 },
       "dsg", 68, null,
     ),
