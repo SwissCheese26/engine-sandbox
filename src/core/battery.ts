@@ -11,7 +11,8 @@
  *    ≤ maxChargeC · Q · taper(SoC) · cold factor and the cell voltage ≤ U_max. Below 15 % SoC the BMS reduces power.
  *  - Heat (§3.4): Joule heat I²·R_i into a lumped pack (c ≈ 1000 J/(kg·K)) cooled by a cold plate (UA) to 25 °C.
  *    Above 55 °C the BMS derates the discharge power, to 20 % at 65 °C.
- *  - Preconditioning (§3.6, issue #145): a pack heater of PRECOND_HEATER_KW (from the pack) heats it to PRECOND_TARGET_C;
+ *  - Preconditioning (§3.6, issue #145): the drive units run in a lossy mode (PRECOND_HEATER_KW per motor, from the
+ *    pack) and heat it to PRECOND_TARGET_C;
  *    the chiller then holds that temperature instead of 25 °C.
  *  - SoC: coulomb counting dSoC/dt = −I / (3600·Q).
  */
@@ -35,9 +36,13 @@ export const PACK_KWH_PER_KG = 0.16;
 export const BATTERY_DERATE_C = 55;
 export const BATTERY_CUTOFF_C = 65;
 export const BATTERY_COOLANT_C = 25;
-/** Preconditioning target ("Drag Strip Mode" optimum, electric.md §3.6) and heater power, kW [S]. */
+/** Preconditioning target ("Drag Strip Mode" optimum, electric.md §3.6) [S]. */
 export const PRECOND_TARGET_C = 52;
-export const PRECOND_HEATER_KW = 7;
+/**
+ * Heat of one drive unit in Tesla's dissipation mode (sub-optimal flux, patent EP2540552B1), kW. Owners of a
+ * two-motor Model 3 report 9 kW (4.5 kW per drive unit) (electric.md §3.6).
+ */
+export const PRECOND_HEATER_KW = 4.5;
 /** Arrhenius activation energy / gas constant, K (E_a ≈ 25 kJ/mol). */
 const EA_R = 3000;
 

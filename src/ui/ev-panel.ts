@@ -33,8 +33,12 @@ export class EvStatus {
   private preBtn!: HTMLButtonElement;
   precondition = false;
   private preFromC = Number.NaN;
-  /** Set by the app: preconditioning switched on or off. */
+  private ffBtn!: HTMLButtonElement;
+  /** Minutes the last "Vorspulen" skipped (shown on the ready button until preconditioning is switched off). */
+  skippedMin = 0;
+  /** Set by the app: preconditioning switched on or off; "Vorspulen" pressed. */
   onPrecondition: (on: boolean) => void = () => {};
+  onFastForward: () => void = () => {};
 
   constructor() {
     const m = document.createElement("div");
@@ -42,12 +46,16 @@ export class EvStatus {
     m.hidden = true;
     m.innerHTML = `<span class="evmode__label" id="evmode-l">Fahrmodus</span>
       <div class="evmode__opts" role="radiogroup" aria-labelledby="evmode-l"></div>
-      <div class="evmode__opts"><button type="button" class="btn btn--small evmode__pre" data-control="ev-precondition" aria-pressed="false" title="Heizt den Akku mit Strom aus dem Akku auf seine Bestleistungstemperatur. Dauert je nach Außentemperatur 30 … 90 Minuten.">Akku vorheizen</button></div>`;
+      <div class="evmode__opts"><button type="button" class="btn btn--small evmode__pre" data-control="ev-precondition" aria-pressed="false" title="Heizt den Akku mit Strom aus dem Akku auf seine Bestleistungstemperatur. Dauert je nach Außentemperatur 20 … 45 Minuten.">Akku vorheizen</button>
+        <button type="button" class="btn btn--small" data-control="ev-fast-forward" hidden title="Springt ans Ende des Vorheizens: Akku warm, Ladung um die verbrauchte Energie gesunken.">Vorspulen</button></div>`;
     this.modeEl = m;
     this.preBtn = m.querySelector<HTMLButtonElement>(".evmode__pre")!;
+    this.ffBtn = m.querySelector<HTMLButtonElement>("[data-control=ev-fast-forward]")!;
+    this.ffBtn.addEventListener("click", () => this.onFastForward());
     this.preBtn.addEventListener("click", () => {
       this.precondition = !this.precondition;
       this.preFromC = Number.NaN;
+      this.skippedMin = 0;
       this.onPrecondition(this.precondition);
     });
     this.renderModes(DRIVE_MODE_IDS.map((id) => [id, DRIVE_MODES[id]]));
@@ -153,7 +161,8 @@ export class EvStatus {
     this.preBtn.setAttribute("aria-pressed", String(ev.precondC !== undefined));
     this.preBtn.classList.toggle("is-ready", !!ev.precondReady);
     this.preBtn.disabled = ev.driveMode === "drag";
-    this.put("pre", precondText(ev, this.preFromC, u.temp));
+    this.ffBtn.hidden = this.preBtn.hidden || ev.precondC === undefined || !!ev.precondReady;
+    this.put("pre", precondText(ev, this.preFromC, u.temp) + (ev.precondReady && this.skippedMin > 0 ? ` · ${this.skippedMin} min vorgespult` : ""));
     const moving = speedKmh > 0.5;
     for (const b of this.chargeBtns) b.disabled = moving;
   }

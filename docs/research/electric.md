@@ -114,9 +114,15 @@ Verbrauch; der Verbrauch ist auf den ersten Kilometern der WLTP-Wert, danach zun
   Kühlkreise der drei Motoren laufen an, weil die Motoren kalt am besten arbeiten (Jalopnik, „Tesla Engineer
   Explains What a Model S Plaid Does When You Activate 'Drag Strip Mode'“). Tesla nennt keine Temperatur.
 - **Annahmen [S]:** Zieltemperatur 52 °C (Schätzung im Bereich 45 … 55 °C, knapp unter dem BMS-Abschlag ab 55 °C;
-  eine belastbare Quelle für die Zahl fehlt noch), Heizleistung 7 kW aus dem Akku selbst (PTC- bzw. Stator-Heizung, typisch 5 … 10 kW), gekühlter
-  Motorkreis im Drag-Modus 25 °C statt 45 °C. Mit ≈ 625 kJ/K Packwärmekapazität (§3.4) dauert 20 → 52 °C ≈ 45 min
-  und kostet ≈ 5 % SoC, bei −5 °C ≈ 80 min und ≈ 9 %. Ohne Zeitraffer läuft das in Echtzeit.
+  eine belastbare Quelle für die Zahl fehlt noch), gekühlter Motorkreis im Drag-Modus 25 °C statt 45 °C.
+- **Heizleistung:** Tesla heizt den Akku mit der Abwärme der Antriebe: Der Umrichter fährt den Motor mit absichtlich
+  schlechtem Fluss („dissipation mode“, Patent EP2540552B1, Tesla) und der Kühlkreis führt die Wärme in den Akku.
+  Besitzer eines Model 3 (zwei Antriebe) messen 9 kW, also 4,5 kW je Antrieb (Tesla Motors Club, „9kW stator heater
+  on when supercharging“). Modell: 4,5 kW je Motor, beim Plaid (3 Motoren) 13,5 kW. Mit ≈ 625 kJ/K
+  Packwärmekapazität (§3.4) dauert 20 → 52 °C ≈ 24 min und kostet ≈ 5 % SoC, −5 → 52 °C ≈ 43 min und ≈ 9 %. Das
+  passt zu den 20 … 45 min, die Fahrer für den Drag-Modus nennen. Mehr Leistung ist nicht belegt.
+- **Vorspulen:** Ohne Zeitraffer läuft das Heizen in Echtzeit. „Vorspulen“ setzt den Endzustand sofort: Akku auf
+  52 °C, SoC um C·ΔT gesenkt (die Heizung wandelt alles in Wärme), die übersprungene Zeit wird angezeigt.
 - Ist das Ziel erreicht, hält der Kühler den Akku auf 52 °C statt 25 °C. Jeder Start bringt ≈ 0,5 … 1 K
   Joule-Wärme (§3.4); nach einigen Starts überschreitet der Akku 55 °C und das BMS nimmt Leistung weg.
 

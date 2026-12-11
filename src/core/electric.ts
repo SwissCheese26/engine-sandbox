@@ -15,7 +15,7 @@
  *   is served by the motors first (up to their torque, the battery's charge power and ≈ 0.3 g), the friction brake
  *   takes the rest. No regen while ABS regulates, fading out below 7 km/h.
  */
-import { batteryLimits, nominalV, packEnergyKwh, packOcv, stepBattery, PRECOND_HEATER_KW, PRECOND_TARGET_C, type BatteryState } from "./battery.ts";
+import { batteryLimits, nominalV, packAh, packEnergyKwh, packMassKg, packOcv, stepBattery, PRECOND_HEATER_KW, PRECOND_TARGET_C, type BatteryState } from "./battery.ts";
 import { baseRpm, electricPowerKw, motorDerate, motorLossKw, motorMaxTorque, rotorInertia, stepMotorTemp, MOTOR_DERATE_C } from "./electric-motor.ts";
 import { BRAKE_MAX_G, createVehicleBody, slipRatio, stepVehicle, type VehicleBody } from "./simulator.ts";
 import { frontAxleShare } from "./vehicle.ts";
@@ -183,6 +183,26 @@ export class EvSimulator {
     this.bat.soc = this.startSoc;
   }
 
+  /** Pack heater power of this car, kW: one lossy drive unit per motor (#145). */
+  heaterMaxKw(): number {
+    return PRECOND_HEATER_KW * this.ev.motors.length;
+  }
+
+  /**
+   * "Vorspulen" (#145): jumps to the end of preconditioning. The pack reaches its target, the heat energy C·ΔT
+   * (the heater turns all of its power into heat) leaves the pack. Call it after the first step (that one sets the
+   * pack to the ambient temperature). Returns the time skipped, s (0 when there is nothing to heat).
+   */
+  fastForwardPrecondition(): number {
+    const b = this.ev.battery;
+    const dT = PRECOND_TARGET_C - this.bat.tempC;
+    if (dT <= 0 || this.bat.soc <= 0) return 0;
+    const kWh = (packMassKg(b) * 1000 * dT) / 3.6e6;
+    // shortcut: energy over the nominal voltage (U changes little over a few % SoC)
+    this.bat = { ...this.bat, tempC: PRECOND_TARGET_C, soc: clamp(this.bat.soc - (kWh * 1000) / (nominalV(b) * packAh(b)), 0, 1) };
+    return (kWh / this.heaterMaxKw()) * 3600;
+  }
+
   /** Hybrid P2 / mild (issue #157): the gearbox ratio in front of motor 0 changed; its rotor speed follows. */
   setMotorRatio(ratio: number) {
     const old = this.geared.motors[0]!.ratio;
@@ -305,8 +325,8 @@ export class EvSimulator {
       x.crank = (x.crank + x.rpm * 6 * h) % 720;
       // electric power of every motor at its speed and torque (motoring +, generating −)
       let pm = 0;
-      // pack heater (#145, electric.md §3.6): full power up to 1 K below the target, from the pack itself
-      this.heaterKw = this.precond && this.bat.soc > 0 ? clamp(PRECOND_TARGET_C - this.bat.tempC, 0, 1) * PRECOND_HEATER_KW : 0;
+      // pack heater (#145, electric.md §3.6): every drive unit runs lossy, full power up to 1 K below the target
+      this.heaterKw = this.precond && this.bat.soc > 0 ? clamp(PRECOND_TARGET_C - this.bat.tempC, 0, 1) * this.heaterMaxKw() : 0;
       let pdc = aux + this.heaterKw + (ready ? L.dcKw : 0);
       motors.forEach((m, i) => {
         const t = alloc.torques[i]!;

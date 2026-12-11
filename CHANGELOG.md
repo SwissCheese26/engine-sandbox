@@ -8,7 +8,7 @@ _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `
 
 ### Neu
 
-- E-Autos und Plug-in-Hybride haben den Knopf „Akku vorheizen“. Er heizt den Akku mit Strom aus dem Akku auf etwa 52 °C und zeigt den Fortschritt, z. B. „Vorheizen 23 → 52 °C · 40 %“. Das dauert je nach Außentemperatur 45 bis 80 Minuten und kostet ein paar Prozent Ladung. Ein warmer Akku liefert mehr Leistung: Im Winter zieht ein kaltes Auto spürbar schwächer los. Neuer Fahrmodus „Drag“: Plaid mit vorgeheiztem Akku und gekühlten Motoren, das bringt etwas mehr Spitzenleistung. Nach vielen Starts hintereinander wird der Akku zu heiß und die Leistung sinkt. ([#145](https://github.com/SwissCheese26/engine-sandbox/issues/145), [#189](https://github.com/SwissCheese26/engine-sandbox/issues/189))
+- E-Autos und Plug-in-Hybride haben den Knopf „Akku vorheizen“. Er heizt den Akku mit Strom aus dem Akku auf etwa 52 °C und zeigt den Fortschritt, z. B. „Vorheizen 23 → 52 °C · 40 %“. Das dauert je nach Außentemperatur 20 bis 45 Minuten und kostet ein paar Prozent Ladung. „Vorspulen“ springt sofort ans Ende und zeigt, wie viele Minuten übersprungen wurden. Ein warmer Akku liefert mehr Leistung: Im Winter zieht ein kaltes Auto spürbar schwächer los. Neuer Fahrmodus „Drag“: Plaid mit vorgeheiztem Akku und gekühlten Motoren, das bringt etwas mehr Spitzenleistung. Nach vielen Starts hintereinander wird der Akku zu heiß und die Leistung sinkt. ([#145](https://github.com/SwissCheese26/engine-sandbox/issues/145), [#189](https://github.com/SwissCheese26/engine-sandbox/issues/189))
 
 ## 2026-12-04 – Suche und Marken in den Fahrzeuglisten, Maximum wählt passende Reifen, Hybrid-Getriebe einstellbar, Zusatzinstrumente für Motor- und E-Leistung und beide Verbräuche
 

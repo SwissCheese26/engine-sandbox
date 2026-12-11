@@ -50,13 +50,28 @@ describe("Akku vorheizen (#145)", () => {
   });
 
   test("heating takes realistic minutes and drains the pack", () => {
-    // 7 kW into ≈ 625 kJ/K: −5 → 52 °C ≈ 80 min, ≈ 9 % SoC
-    expect(pre.waitS / 60).toBeGreaterThan(40);
-    expect(pre.waitS / 60).toBeLessThan(120);
+    // 3 × 4.5 kW into ≈ 625 kJ/K: −5 → 52 °C ≈ 45 min (Tesla: 20 … 45 min), ≈ 9 % SoC
+    expect(pre.waitS / 60).toBeGreaterThan(30);
+    expect(pre.waitS / 60).toBeLessThan(50);
     const e = pre.sim.state.ev!;
     expect(e.precondC).toBe(PRECOND_TARGET_C);
     expect(e.precondReady).toBe(true);
     expect(cold.sim.state.ev!.soc - e.soc).toBeGreaterThan(0.05);
+  });
+
+  test("Vorspulen: same end state as heating in real time, at once", () => {
+    const r = evRig(plaid, "plaid");
+    Object.assign(r.inp, { startWarm: false, ambientC: -5, evPrecondition: true });
+    r.step(0, 1);
+    const soc0 = r.sim.battery.soc;
+    const skipped = r.sim.fastForwardPrecondition();
+    expect(r.sim.battery.tempC).toBe(PRECOND_TARGET_C);
+    expect(r.step(0, 1).ev!.precondReady).toBe(true);
+    expect(skipped / pre.waitS).toBeGreaterThan(0.9);
+    expect(skipped / pre.waitS).toBeLessThan(1.15);
+    // the real wait also feeds the 0.4 kW auxiliaries
+    expect(soc0 - r.sim.battery.soc).toBeCloseTo(cold.sim.state.ev!.soc - pre.sim.state.ev!.soc, 1);
+    expect(r.sim.fastForwardPrecondition()).toBe(0);
   });
 
   test("drag mode: higher peak than a plain warm start, derates after repeated launches", () => {
