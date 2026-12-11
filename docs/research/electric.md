@@ -121,8 +121,9 @@ Verbrauch; der Verbrauch ist auf den ersten Kilometern der WLTP-Wert, danach zun
   on when supercharging“). Modell: 4,5 kW je Motor, beim Plaid (3 Motoren) 13,5 kW. Mit ≈ 625 kJ/K
   Packwärmekapazität (§3.4) dauert 20 → 52 °C ≈ 24 min und kostet ≈ 5 % SoC, −5 → 52 °C ≈ 43 min und ≈ 9 %. Das
   passt zu den 20 … 45 min, die Fahrer für den Drag-Modus nennen. Mehr Leistung ist nicht belegt.
-- **Vorspulen:** Ohne Zeitraffer läuft das Heizen in Echtzeit. „Vorspulen“ setzt den Endzustand sofort: Akku auf
-  52 °C, SoC um C·ΔT gesenkt (die Heizung wandelt alles in Wärme), die übersprungene Zeit wird angezeigt.
+- **Vorspulen:** Ohne Zeitraffer läuft das Heizen in Echtzeit. „Vorspulen“ rechnet dasselbe Heiz- und Akkumodell in
+  1-s-Schritten bis „bereit“ (50,5 °C) durch und setzt das Ergebnis sofort: Temperatur, um die integrierte
+  Heizenergie gesenkter SoC und die übersprungene Zeit, die angezeigt wird.
 - Ist das Ziel erreicht, hält der Kühler den Akku auf 52 °C statt 25 °C. Jeder Start bringt ≈ 0,5 … 1 K
   Joule-Wärme (§3.4); nach einigen Starts überschreitet der Akku 55 °C und das BMS nimmt Leistung weg.
 
