@@ -164,7 +164,7 @@
 .shiftpad__ev {
   display: grid;
   grid-template-columns: 44px;
-  gap: 4px;
+  gap: 0;
 }
 .shiftpad__sel {
   min-width: 44px;

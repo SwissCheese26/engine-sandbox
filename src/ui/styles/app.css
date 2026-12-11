@@ -2402,7 +2402,7 @@ kbd {
   display: grid;
   grid-template-rows: auto auto auto auto;
   justify-items: center;
-  gap: 4px;
+  gap: 0;
   align-self: flex-end;
 }
 .shiftpad[hidden],
@@ -2486,6 +2486,10 @@ kbd {
   }
   .deck:has(.shiftpad:not([hidden]):not(.is-auto)) .brakepedal__plate {
     width: 56px;
+  }
+  /* four 44 px rows (▲ gear ▼ R / P R N D, #126): less deck padding so the deck does not grow on phones */
+  .deck:has(.shiftpad:not([hidden])) {
+    padding-block: var(--space-1);
   }
 }
 /* "automatisch" shows the buttons only on touch screens, so it compacts the bar only there */
