@@ -41,6 +41,7 @@ const LAMPS: { k: LampKey; color: "red" | "amber" | "ice" | "green"; icon: strin
   { k: "air", color: "red", icon: ICON2.air, on: "Bremsdruck zu niedrig" },
   { k: "adblue", color: "amber", icon: ICON2.adblue, on: "AdBlue nachfüllen" },
   { k: "cat", color: "green", icon: ICON2.cat, on: "Kat heizt" },
+  { k: "reverse", color: "ice", icon: "", on: "Rückwärtsgang eingelegt", text: "R" },
 ];
 
 /** Shift-light LEDs of the head-up and motorcycle displays (#83). */
@@ -975,6 +976,7 @@ export class CockpitView implements LayoutView {
       ice: !!ds.iceWarning,
       fuelReserve: vehicle ? d.tank.reserve : undefined,
       parkingBrake: vehicle ? !!ds.parkingBrake : undefined,
+      reverse: vehicle && !!ds.reverse,
       gearbox: vehicle ? { hot: !!ds.gearboxOilWarn, protect: !!ds.gearboxProtect, failed: !!ds.gearboxFailed } : undefined,
       tyre: vehicle ? { hot: !!ds.tyreWarn, vibration: !!ds.tyreVibration, failed: !!ds.tyreFailed } : undefined,
       ...lampSystems(f, this.cfg),

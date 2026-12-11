@@ -77,7 +77,7 @@ export class CruisePanel {
         <button type="button" class="cruise__step" data-control="limit-plus" aria-label="Limit höher">+</button>
       </div>
       <p class="cruise__help">Symbol antippen: an/aus. Tempomat hält das aktuelle Tempo (ab 30 km/h), <b>+</b>/<b>−</b> ändern es (gedrückt halten: in 10er-Schritten), <b>↺</b> nimmt das letzte Tempo wieder auf. Limiter: Höchsttempo mit <b>+</b>/<b>−</b> einstellen.</p>
-      <p class="cruise__keys">Tasten: <kbd>C</kbd> Tempomat, <kbd>R</kbd> wieder aufnehmen, <kbd>+</kbd>/<kbd>−</kbd> ±1 (Shift ±10), <kbd>L</kbd> Limiter. Kickdown: am Limit <kbd>W</kbd> loslassen und erneut halten.</p>
+      <p class="cruise__keys">Tasten: <kbd>C</kbd> Tempomat, <kbd>R</kbd> wieder aufnehmen (im Stand: Rückwärtsgang), <kbd>+</kbd>/<kbd>−</kbd> ±1 (Shift ±10), <kbd>L</kbd> Limiter. Kickdown: am Limit <kbd>W</kbd> loslassen und erneut halten.</p>
       <div class="cruise__notes" aria-live="polite">
         <p class="note note--warning" data-out="cruise-not-holdable" hidden>Tempo nicht haltbar</p>
         <p class="note note--warning" data-out="cruise-downshift" hidden>Runterschalten</p>
