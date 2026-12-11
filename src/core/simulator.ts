@@ -525,12 +525,12 @@ export class EngineSimulator {
     s.vehicleSpeedMs = input.dynoMode === "vehicle" ? x.vSpeed : 0;
     if (input.dynoMode === "vehicle" && input.vehicle?.grip !== undefined) {
       s.wheelSpeedMs = x.vWheel;
-      s.wheelSlip = (x.vWheel - x.vSpeed) / Math.max(1, x.vSpeed);
+      s.wheelSlip = (Math.abs(x.vWheel) - Math.abs(x.vSpeed)) / Math.max(1, Math.abs(x.vSpeed)); // #126: on the magnitude, also in reverse
       s.wheelSpin = x.spin;
       s.wheelsLocked = x.locked;
       s.tyreForceN = x.tyreF;
       s.accelMs2 = x.aLong;
-      s.brakeSlip = slipRatio(x.vBrk, x.vSpeed);
+      s.brakeSlip = slipRatio(Math.abs(x.vBrk), Math.abs(x.vSpeed));
       s.absActive = x.absT < 0.3;
       s.absCycles = x.absCycles;
       const demand = clamp(input.vehicle.brake ?? 0, 0, 1) * BRAKE_MAX_G * input.vehicle.vehicle.massKg * G;
@@ -653,6 +653,26 @@ const LOCK_SLIP = -0.3;
  * 0.9·μ·m·g); at standstill it holds the car like before (tiedStep).
  */
 export function stepVehicle(x: Internal, cIn: VehicleCoupling, engineTorqueNm: number, J: number, h: number) {
+  // issue #126 (vehicle.md §3): the speed is signed (< 0 = backwards). The longitudinal model is the same in both
+  // directions, so it runs in a frame whose + axis is the drive direction: R (or a reversed e-motor) mirrors it;
+  // in N the car rolls the way it moves, or from rest downhill. With a forward gear the frame stays forward, so in
+  // gear the car still does not roll back (hill-hold, §3).
+  const dir = cIn.reverse ? -1 : cIn.totalRatio > 0 ? 1 : x.vSpeed < 0 || (x.vSpeed === 0 && fin(cIn.gradePct ?? 0, 0) > 0) ? -1 : 1;
+  if (dir > 0) return stepFrame(x, cIn, engineTorqueNm, J, h);
+  // shortcut: the load transfer in the mirrored frame goes to the wrong axle (reverse speeds are low), exact per-axle load when reversing hard matters
+  const flip = () => {
+    x.vSpeed = -x.vSpeed;
+    x.vWheel = -x.vWheel;
+    x.vBrk = -x.vBrk;
+    x.aLong = -x.aLong;
+    x.tyreF = -x.tyreF;
+  };
+  flip();
+  stepFrame(x, { ...cIn, gradePct: -fin(cIn.gradePct ?? 0, 0) }, engineTorqueNm, J, h);
+  flip();
+}
+
+function stepFrame(x: Internal, cIn: VehicleCoupling, engineTorqueNm: number, J: number, h: number) {
   let c = cIn;
   if (c.parkingBrake) {
     // issue #91 review: the wheels lock only at standstill. Still rolling, the hold brakes like a firm service brake –
@@ -769,7 +789,7 @@ export function stepVehicle(x: Internal, cIn: VehicleCoupling, engineTorqueNm: n
     x.rpm = Math.max(0, wEng + de) * RPM_PER_RADS;
     x.vWheel = Math.max(0, w0 + dw);
   }
-  // at rest the vehicle does not roll backwards (brake / road load are friction)
+  // at rest the vehicle does not roll against the frame's direction (brake / road load are friction; R: stepVehicle)
   x.vSpeed = Math.max(0, v0 + dv);
   const s = slipRatio(x.vWheel, x.vSpeed);
   x.tyreF = tyre(x.vWheel);
@@ -890,7 +910,7 @@ function rollingHoldBrake(c: VehicleCoupling): number {
  * Vehicle: the drive force through the turbine/clutch, the downhill force m·g·sin θ (Mitschke/Wallentowitz [B5]) and
  * the static friction of parking brake, Auto-Hold hydraulics (engine running) and service brake, together at most
  * μ·m·g·cos θ (tyre), see holdCapN. The car stays at v = 0 while F_drive − F_grade ≤ F_hold; above the limit it
- * slides forward (no reverse, see §3). A rolling car is braked in stepVehicle (rollingHoldBrake) instead.
+ * slides in the frame's drive direction (stepVehicle mirrors it for R / N backwards, §3). A rolling car is braked in stepVehicle (rollingHoldBrake) instead.
  */
 function heldStep(x: Internal, c: VehicleCoupling, engineTorqueNm: number, J: number, h: number, mu?: number) {
   const veh = c.vehicle;
@@ -1012,8 +1032,8 @@ function tiedStep(x: Internal, c: VehicleCoupling, engineTorqueNm: number, J: nu
   const pedalB = clamp(c.brake ?? 0, 0, 1);
   const brakeCapN = mu === undefined ? pedalB * 1.0 * veh.massKg * G : Math.min(pedalB * BRAKE_MAX_G, mu) * veh.massKg * G;
   const atRest = x.vSpeed <= 1e-3;
-  // gradient (issue #23): at rest the car only starts to roll downhill or when the drive beats the slope; it never
-  // rolls backwards (vehicle speed ≥ 0: like a hill-hold assistant, docs/research/vehicle.md §3, Issue #23)
+  // gradient (issue #23): at rest the car only starts to roll downhill or when the drive beats the slope; within the
+  // frame it never rolls against the drive direction (hill-hold, docs/research/vehicle.md §3; stepVehicle mirrors for R)
   const gr = gradeOf(c);
   const fGrade = veh.massKg * G * gr.sin;
   const fRes = roadLoadN(veh, x.vSpeed, airRho(c), gr.cos) + fGrade + (atRest ? 0 : brakeCapN);
