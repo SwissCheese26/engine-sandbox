@@ -11,6 +11,7 @@ const ORDER: readonly EvSelector[] = ["P", "R", "N", "D"];
 export class ShiftPad {
   readonly el: HTMLElement;
   private gearOut: HTMLElement;
+  private revBtn: HTMLButtonElement;
   private last = "";
   private evEl: HTMLElement;
   private electric = false;
@@ -26,11 +27,21 @@ export class ShiftPad {
       <button type="button" class="shiftpad__btn" data-shift="1" aria-label="Hochschalten" title="Hochschalten (E)">▲</button>
       <output class="shiftpad__gear num" aria-live="off">N</output>
       <button type="button" class="shiftpad__btn" data-shift="-1" aria-label="Runterschalten" title="Runterschalten (Q)">▼</button>
+      <button type="button" class="shiftpad__btn shiftpad__rev" aria-label="Rückwärtsgang" aria-pressed="false" title="Rückwärtsgang, nur im Stand (R)">R</button>
       <div class="shiftpad__ev" role="radiogroup" aria-label="Fahrstufe" hidden>${ORDER
         .map((p) => `<button type="button" class="shiftpad__sel num" role="radio" aria-checked="${p === "D"}" data-sel="${p}" title="Fahrstufe ${p} (Q / E)">${p}</button>`)
         .join("")}</div>`;
     this.el = el;
     this.gearOut = el.querySelector("output")!;
+    // R (#126): in and out of reverse at standstill (the drivetrain refuses it while rolling)
+    this.revBtn = el.querySelector(".shiftpad__rev")!;
+    this.revBtn.addEventListener("click", () => {
+      const d = this.dt();
+      d.setReverse(!d.state.reverse);
+    });
+    this.revBtn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") e.stopPropagation(); // not the gas key
+    });
     this.evEl = el.querySelector(".shiftpad__ev")!;
     this.evEl.querySelectorAll<HTMLButtonElement>("[data-sel]").forEach((b) => {
       b.addEventListener("click", () => this.select(b.dataset.sel as EvSelector));
@@ -124,9 +135,11 @@ export class ShiftPad {
       this.syncSel();
     }
     const gear = s.shifting && s.type === "manual" ? "–" : d.gearLabel();
-    const key = `${show}|${mode}|${gear}`;
+    const key = `${show}|${mode}|${gear}|${d.canReverse}`;
     if (key === this.last) return;
     this.last = key;
+    this.revBtn.setAttribute("aria-pressed", String(!!s.reverse));
+    this.revBtn.disabled = !d.canReverse;
     this.el.hidden = !show;
     this.el.classList.toggle("is-auto", mode === "auto");
     this.gearOut.textContent = gear;

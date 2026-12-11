@@ -2397,10 +2397,10 @@ kbd {
   display: none;
 }
 
-/* Schaltknöpfe in der Bedienleiste: ▲ gear ▼ beside brake and gas */
+/* Schaltknöpfe in der Bedienleiste: ▲ gear ▼ R beside brake and gas (R: #126, same height as P R N D) */
 .shiftpad {
   display: grid;
-  grid-template-rows: auto auto auto;
+  grid-template-rows: auto auto auto auto;
   justify-items: center;
   gap: 4px;
   align-self: flex-end;
@@ -2431,6 +2431,14 @@ kbd {
 }
 .shiftpad__btn:active {
   background: var(--hammer-light);
+}
+.shiftpad__rev[aria-pressed="true"] {
+  background: var(--signal);
+  color: var(--engrave);
+}
+.shiftpad__rev:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 .shiftpad__btn:focus-visible {
   outline: 2px solid var(--alu);

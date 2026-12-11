@@ -160,7 +160,7 @@
 .shiftpad.is-ev :is(.shiftpad__btn, .shiftpad__gear) {
   display: none;
 }
-/* P, N, D in one 44 px column: the same footprint as ▲ gear ▼ (#154: same slot, same size) */
+/* P, R, N, D in one 44 px column: the same footprint as ▲ gear ▼ R (#154: same slot, same size; R #126) */
 .shiftpad__ev {
   display: grid;
   grid-template-columns: 44px;
