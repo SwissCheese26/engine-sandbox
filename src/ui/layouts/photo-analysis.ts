@@ -30,6 +30,14 @@ export interface PhotoAnalysis {
   dial: DialTheme;
 }
 
+/** Largest picture accepted (a phone photo is 2–12 MB). */
+export const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
+/** Checks a picked file before decoding: "type" = not an image, "size" = over MAX_PHOTO_BYTES, null = fine. */
+export function checkPhotoFile(f: { type: string; size: number }): "type" | "size" | null {
+  if (!/^image\//.test(f.type)) return "type";
+  return f.size > MAX_PHOTO_BYTES ? "size" : null;
+}
+
 export const hex = (c: RGB) => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("")}`;
 export function rgb(h: string): RGB {
   const n = Number.parseInt(h.slice(1), 16);

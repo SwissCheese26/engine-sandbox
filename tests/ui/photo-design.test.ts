@@ -1,7 +1,7 @@
 // Eigenes Design aus Foto (#158): colour extraction and dial count on synthetic clusters (pure pixel arrays), theme
 // validation, storage and the design registry.
 import { beforeEach, describe, expect, test } from "bun:test";
-import { analysePhoto, countDials, rgb } from "../../src/ui/layouts/photo-analysis.ts";
+import { MAX_PHOTO_BYTES, analysePhoto, checkPhotoFile, countDials, rgb } from "../../src/ui/layouts/photo-analysis.ts";
 import { CUSTOM_DESIGNS_KEY, deleteCustomDesign, loadCustomDesigns, newCustomId, putCustomDesign, renameCustomDesign, validateCustomDesign, validateCustomDesigns } from "../../src/ui/custom-designs.ts";
 import { dialTheme, gaugeKind, isCockpitChoice, layoutOf, resolveDesign, type CustomDesign } from "../../src/ui/layouts/designs.ts";
 
@@ -69,6 +69,13 @@ describe("Farbanalyse", () => {
     expect(a.dials).toBe(1);
     expect(a.colors.face).toMatch(/^#[0-9a-f]{6}$/);
   });
+});
+
+test("Dateiprüfung: nur Bilder, höchstens 20 MB", () => {
+  expect(checkPhotoFile({ type: "image/jpeg", size: 3e6 })).toBeNull();
+  expect(checkPhotoFile({ type: "application/pdf", size: 1000 })).toBe("type");
+  expect(checkPhotoFile({ type: "", size: 1000 })).toBe("type");
+  expect(checkPhotoFile({ type: "image/png", size: MAX_PHOTO_BYTES + 1 })).toBe("size");
 });
 
 describe("Prüfen und Speichern", () => {

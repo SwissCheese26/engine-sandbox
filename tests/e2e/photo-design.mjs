@@ -81,6 +81,14 @@ export async function photoDesignChecks({ browser, base, outDir, failures, error
   // the picker entry opens the dialog; the picture goes in like a file the player chose
   await page.selectOption('select[data-control="ck-design"]', "photo");
   await page.waitForSelector("dialog.photodesign[open]", { timeout: 3000 });
+  // a corrupt picture and a non-image are refused with their own message, no review
+  const status = () => page.textContent("dialog.photodesign [data-out=status]");
+  await page.setInputFiles("dialog.photodesign [data-in=file]", { name: "kaputt.png", mimeType: "image/png", buffer: Buffer.from("das ist kein PNG") });
+  await page.waitForFunction(() => /nicht lesen/.test(document.querySelector("dialog.photodesign [data-out=status]").textContent), null, { timeout: 5000 }).catch(() => {});
+  if (!/nicht lesen/.test(await status())) fail(`kaputtes Bild: „${await status()}“`);
+  await page.setInputFiles("dialog.photodesign [data-in=file]", { name: "x.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
+  if (!/kein Bild/.test(await status())) fail(`Textdatei: „${await status()}“`);
+  if (await page.isVisible("dialog.photodesign [data-out=review]")) fail("Prüfansicht nach kaputtem Bild offen");
   await page.setInputFiles("dialog.photodesign [data-in=file]", { name: "cluster.png", mimeType: "image/png", buffer: await testImage(page) });
   await page.waitForSelector("dialog.photodesign [data-out=review]:not([hidden])", { timeout: 5000 });
   await page.waitForTimeout(200);

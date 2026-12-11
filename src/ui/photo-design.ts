@@ -5,7 +5,7 @@
 import { deleteCustomDesign, loadCustomDesigns, newCustomId, putCustomDesign, renameCustomDesign } from "./custom-designs.ts";
 import { CUSTOM_COLOR_KEYS, customTokens, type CustomDesign, type DialTheme } from "./layouts/designs.ts";
 import { Dial, type DialScale } from "./layouts/dial.ts";
-import { analysePhoto } from "./layouts/photo-analysis.ts";
+import { analysePhoto, checkPhotoFile } from "./layouts/photo-analysis.ts";
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const COLOR_LABEL: Record<(typeof CUSTOM_COLOR_KEYS)[number], string> = {
@@ -27,6 +27,8 @@ export class PhotoDesignDialog {
   private draft: CustomDesign | null = null;
   private dials: Dial[] = [];
   private photoUrl = "";
+  /** Counts loads: a slow decode of an older picture must not overwrite a newer one. */
+  private loadSeq = 0;
 
   constructor() {
     const d = document.createElement("dialog");
@@ -121,9 +123,26 @@ export class PhotoDesignDialog {
   /** Decodes the picture, draws it small onto a canvas and analyses the pixels. */
   async load(file: Blob) {
     const status = this.q("status");
+    const seq = ++this.loadSeq;
+    const bad = checkPhotoFile(file);
+    if (bad) {
+      status.textContent = bad === "size" ? "Das Bild ist zu groß (höchstens 20 MB)." : "Das ist kein Bild. Wähle ein Foto oder einen Screenshot (JPEG, PNG, WebP).";
+      return;
+    }
     status.textContent = "Foto wird ausgewertet …";
     try {
-      const bmp = await createImageBitmap(file);
+      // decoded small right away (memory on phones); browsers without the resize option decode in full
+      let bmp: ImageBitmap;
+      try {
+        bmp = await createImageBitmap(file, { resizeWidth: ANALYSE_PX, resizeQuality: "medium" });
+      } catch (e) {
+        if (!(e instanceof TypeError)) throw e;
+        bmp = await createImageBitmap(file);
+      }
+      if (seq !== this.loadSeq) {
+        bmp.close();
+        return;
+      }
       const k = ANALYSE_PX / Math.max(bmp.width, bmp.height);
       const w = Math.max(1, Math.round(bmp.width * Math.min(1, k)));
       const h = Math.max(1, Math.round(bmp.height * Math.min(1, k)));
@@ -145,7 +164,7 @@ export class PhotoDesignDialog {
       this.el.querySelector<HTMLButtonElement>("[data-action=save]")!.disabled = false;
       this.renderPreview();
     } catch {
-      status.textContent = "Das Bild ließ sich nicht lesen. Versuche ein JPEG oder PNG.";
+      if (seq === this.loadSeq) status.textContent = "Das Bild ließ sich nicht lesen (beschädigt oder unbekanntes Format). Versuche ein JPEG oder PNG.";
     }
   }
 
