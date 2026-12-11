@@ -20,6 +20,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-11",
+    title: "Eigenes Cockpit-Design aus einem Foto",
+    items: [
+      { kind: "neu", text: "Eigenes Design aus Foto: Wähl im Cockpit unter „Design“ ein Foto oder einen Screenshot eines echten Kombiinstruments. Dein Browser liest Farben, Helligkeit und Kontrast und schätzt, ob es ein, zwei oder drei große Rundinstrumente hat. Neben dem Foto siehst du gleich die Vorschau und kannst Farben, Anzahl der Instrumente, Zeiger, Ring, Ziffern und Leuchten anpassen. Das Ergebnis ist nah am Original, aber keine Pixelkopie, und Logos werden nicht übernommen. Gespeichert wird nur das Design, nicht das Foto, und nichts verlässt dein Gerät. Eigene Designs stehen in der Auswahl, lassen sich umbenennen und löschen und haben alles, was die anderen Designs haben.", refs: [158, 188] },
+    ],
+  },
+  {
     date: "2026-12-04",
     title: "Suche und Marken in den Fahrzeuglisten, Maximum wählt passende Reifen, Hybrid-Getriebe einstellbar, Zusatzinstrumente für Motor- und E-Leistung und beide Verbräuche",
     items: [
