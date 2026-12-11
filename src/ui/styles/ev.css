@@ -131,6 +131,11 @@
 .evmode [aria-pressed="true"] {
   border-color: var(--signal);
 }
+/* the label changes while heating ("Vorheizen 23 → 52 °C · 40 %"): fixed width, steady digits, no sideways jump */
+.evmode .evmode__pre {
+  min-width: min(100%, 34ch);
+  font-variant-numeric: tabular-nums;
+}
 .evmode .evmode__pre.is-ready::before {
   content: "";
   display: inline-block;

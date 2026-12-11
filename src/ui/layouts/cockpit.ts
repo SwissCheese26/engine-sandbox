@@ -10,7 +10,9 @@ import { reducedMotion } from "../canvas.ts";
 import { GAS_RAMPS, getSettings, prefs, setSettings } from "../settings.ts";
 import { toUnit } from "../units.ts";
 import { Dial, type DialScale } from "./dial.ts";
-import { COCKPIT_DESIGNS, DESIGN_CHOICES, FIELD_PRESETS, dialTheme, isCockpitChoice, layoutOf, resolveDesign, type CockpitDesignId, type FieldId, type FieldSet } from "./designs.ts";
+import { COCKPIT_DESIGNS, DESIGN_CHOICES, FIELD_PRESETS, customDesign, customDesigns, customTokens, dialTheme, isCockpitChoice, layoutOf, resolveDesign, type CockpitDesignId, type FieldId, type FieldSet, type SkinId } from "./designs.ts";
+import { loadCustomDesigns } from "../custom-designs.ts";
+import { PhotoDesignDialog } from "../photo-design.ts";
 import { driveModeWord, fieldAriaLabel, formatField, nextField, shownField, type FieldContext, type FieldInputs } from "./fields-logic.ts";
 import { CockpitExtras } from "./extras.ts";
 import { systemReadings } from "./systems-logic.ts";
@@ -94,7 +96,9 @@ export class CockpitView implements LayoutView {
   /** Arrangement in effect (a skin's base layout, layoutOf): all readout logic and `data-design` go by it. */
   private design: CockpitDesignId | "" = "";
   /** The chosen design itself (may be a skin of `design`): `data-skin` and the dial theme. */
-  private skin: CockpitDesignId | "" = "";
+  private skin: SkinId | "" = "";
+  /** "Eigenes Design aus Foto" (#158), created when first chosen in the picker. */
+  private photo: PhotoDesignDialog | null = null;
   private designSel: HTMLSelectElement;
   private fieldBtns: HTMLButtonElement[] = [];
   private fieldCtx: FieldContext = { turbo: false, vehicle: false };
@@ -145,7 +149,7 @@ export class CockpitView implements LayoutView {
           <p class="ck__read num" aria-live="off"><span data-ck="speed">–</span> <small data-ck="speed-unit">km/h</small></p>
           <div class="ck__scale">
             <label><span>Design<span class="sr-only"> des Cockpits</span></span>
-              <select data-control="ck-design">${DESIGN_CHOICES.map((d) => `<option value="${d.id}">${d.id === "auto" ? "Automatisch" : d.label}</option>`).join("")}</select>
+              <select data-control="ck-design"></select>
             </label>
             <label data-ck-skala><span>Skala<span class="sr-only"> des Tachos</span></span>
               <select data-control="speedo-scale">${SPEEDO_SCALES.map((o) => `<option value="${o.id}">${o.label}${o.kmh ? ` · ${o.kmh} km/h` : ""}</option>`).join("")}</select>
@@ -252,7 +256,12 @@ export class CockpitView implements LayoutView {
     });
     el.querySelector("[data-slot=rpm]")!.prepend(tube(this.tacho.canvas));
     this.designSel = el.querySelector<HTMLSelectElement>("[data-control=ck-design]")!;
-    this.designSel.addEventListener("change", () => isCockpitChoice(this.designSel.value) && setSettings({ cockpitDesign: this.designSel.value }));
+    loadCustomDesigns();
+    this.fillDesigns();
+    this.designSel.addEventListener("change", () => {
+      if (this.designSel.value === "photo") return this.openPhotoDesign();
+      if (isCockpitChoice(this.designSel.value)) setSettings({ cockpitDesign: this.designSel.value });
+    });
     this.arcFill = el.querySelector<SVGPathElement>(".ck__arc-fill")!;
     this.revbar = el.querySelector<HTMLElement>(".ck__revbar")!;
     this.shiftLeds = [...el.querySelectorAll<HTMLElement>(".ck__shift i")];
@@ -372,8 +381,34 @@ export class CockpitView implements LayoutView {
     });
   }
 
+  /** Picker entries: "Automatisch", the built-in designs, the player's own designs (#158) and "aus Foto". */
+  private fillDesigns() {
+    const opt = (v: string, l: string) => `<option value="${v}">${l.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</option>`;
+    const own = customDesigns();
+    this.designSel.innerHTML = DESIGN_CHOICES.map((d) => opt(d.id, d.id === "auto" ? "Automatisch" : d.label)).join("") +
+      (own.length ? `<optgroup label="Eigene Designs">${own.map((d) => opt(d.id, d.name)).join("")}</optgroup>` : "") +
+      opt("photo", "Eigenes Design aus Foto …");
+    this.designSel.value = getSettings().cockpitDesign;
+  }
+
+  private openPhotoDesign() {
+    this.designSel.value = getSettings().cockpitDesign;
+    if (!this.photo) {
+      this.photo = new PhotoDesignDialog();
+      this.photo.onChange = (id) => {
+        this.fillDesigns();
+        // a renamed, deleted or new custom design: put it on again
+        this.skin = "";
+        const cur = getSettings().cockpitDesign;
+        if (id) setSettings({ cockpitDesign: id as SkinId });
+        else if (cur.startsWith("custom-") && !customDesign(cur)) setSettings({ cockpitDesign: "classic" });
+      };
+    }
+    this.photo.open();
+  }
+
   /** Puts the design on the root (CSS tokens and arrangement) and its drawing style on every dial (#83). */
-  private applyDesign(skin: CockpitDesignId) {
+  private applyDesign(skin: SkinId) {
     if (skin === this.skin) return;
     this.skin = skin;
     const id = layoutOf(skin);
@@ -385,6 +420,14 @@ export class CockpitView implements LayoutView {
     }
     this.el.dataset.design = id;
     this.el.dataset.skin = skin;
+    // a custom design (#158) sets its colours as tokens on the root and its number of large dials
+    const own = customDesign(skin);
+    for (const [k, v] of Object.entries(customTokens(own?.colors ?? ({} as never)))) {
+      if (own) this.el.style.setProperty(k, v);
+      else this.el.style.removeProperty(k);
+    }
+    if (own) this.el.dataset.dials = String(own.dials);
+    else delete this.el.dataset.dials;
     // a design can put the consumption (eco) gauge into the rev counter; otherwise it sits in the strip
     const fuel = this.minis.fuel.wrap;
     const inset = COCKPIT_DESIGNS.find((d) => d.id === skin)?.inset === "fuel";

@@ -36,8 +36,12 @@ export const PACK_KWH_PER_KG = 0.16;
 export const BATTERY_DERATE_C = 55;
 export const BATTERY_CUTOFF_C = 65;
 export const BATTERY_COOLANT_C = 25;
-/** Preconditioning target ("Drag Strip Mode" optimum, electric.md §3.6) [S]. */
+/**
+ * Preconditioning target, °C. Assumption [S]: Tesla gives no number for the "Drag Strip Mode" optimum; 52 °C sits just
+ * below the BMS derate at 55 °C (electric.md §3.6). "Ready" from PRECOND_READY_C on.
+ */
 export const PRECOND_TARGET_C = 52;
+export const PRECOND_READY_C = PRECOND_TARGET_C - 1.5;
 /**
  * Heat of one drive unit in Tesla's dissipation mode (sub-optimal flux, patent EP2540552B1), kW. Owners of a
  * two-motor Model 3 report 9 kW (4.5 kW per drive unit) (electric.md §3.6).

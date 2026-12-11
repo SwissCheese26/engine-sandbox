@@ -1,6 +1,6 @@
 // Battery preconditioning and drag mode (issue #145, electric.md §3.6).
 import { describe, expect, test } from "bun:test";
-import { PRECOND_TARGET_C, packResistance } from "../../src/core/index.ts";
+import { PRECOND_READY_C, PRECOND_TARGET_C, packResistance } from "../../src/core/index.ts";
 import type { EvDriveMode } from "../../src/core/index.ts";
 import { EV_LIBRARY } from "../../src/data/ev-library.ts";
 import { driveEv, evRig, ROLLOUT_M } from "./ev-run.ts";
@@ -59,20 +59,28 @@ describe("Akku vorheizen (#145)", () => {
     expect(cold.sim.state.ev!.soc - e.soc).toBeGreaterThan(0.05);
   });
 
-  test("Vorspulen: same end state as heating in real time, at once", () => {
-    const r = evRig(plaid, "plaid");
-    Object.assign(r.inp, { startWarm: false, ambientC: -5, evPrecondition: true });
-    r.step(0, 1);
-    const soc0 = r.sim.battery.soc;
-    const skipped = r.sim.fastForwardPrecondition();
-    expect(r.sim.battery.tempC).toBe(PRECOND_TARGET_C);
-    expect(r.step(0, 1).ev!.precondReady).toBe(true);
-    expect(skipped / pre.waitS).toBeGreaterThan(0.9);
-    expect(skipped / pre.waitS).toBeLessThan(1.15);
-    // the real wait also feeds the 0.4 kW auxiliaries
-    expect(soc0 - r.sim.battery.soc).toBeCloseTo(cold.sim.state.ev!.soc - pre.sim.state.ev!.soc, 1);
-    expect(r.sim.fastForwardPrecondition()).toBe(0);
-  });
+  test("Vorspulen: ends at the ready temperature with the integrated heating energy of the simulation", () => {
+    // ignition off: only the heater draws from the pack, as in fastForwardPrecondition()
+    const rig = () => {
+      const r = evRig(plaid, "plaid");
+      Object.assign(r.inp, { ignition: false, startWarm: false, ambientC: -5, evPrecondition: true });
+      r.step(0, 1);
+      return r;
+    };
+    const sim = rig();
+    let simS = 0;
+    while (!sim.step(0, 1).ev!.precondReady) simS += sim.h;
+    const ff = rig();
+    const soc0 = ff.sim.battery.soc;
+    const skipped = ff.sim.fastForwardPrecondition();
+    expect(ff.sim.battery.tempC).toBeGreaterThanOrEqual(PRECOND_READY_C);
+    expect(ff.sim.battery.tempC).toBeCloseTo(sim.sim.battery.tempC, 1);
+    expect(ff.step(0, 1).ev!.precondReady).toBe(true);
+    expect(Math.abs(skipped - simS) / simS).toBeLessThan(0.01);
+    const dSim = soc0 - sim.sim.battery.soc;
+    expect(Math.abs(soc0 - ff.sim.battery.soc - dSim) / dSim).toBeLessThan(0.01);
+    expect(ff.sim.fastForwardPrecondition()).toBe(0);
+  }, 60_000);
 
   test("drag mode: higher peak than a plain warm start, derates after repeated launches", () => {
     const warm = driveEv(plaid, 10);

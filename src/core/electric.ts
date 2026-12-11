@@ -15,7 +15,7 @@
  *   is served by the motors first (up to their torque, the battery's charge power and ≈ 0.3 g), the friction brake
  *   takes the rest. No regen while ABS regulates, fading out below 7 km/h.
  */
-import { batteryLimits, nominalV, packAh, packEnergyKwh, packMassKg, packOcv, stepBattery, PRECOND_HEATER_KW, PRECOND_TARGET_C, type BatteryState } from "./battery.ts";
+import { batteryLimits, nominalV, packEnergyKwh, packOcv, stepBattery, PRECOND_HEATER_KW, PRECOND_READY_C, PRECOND_TARGET_C, type BatteryState } from "./battery.ts";
 import { baseRpm, electricPowerKw, motorDerate, motorLossKw, motorMaxTorque, rotorInertia, stepMotorTemp, MOTOR_DERATE_C } from "./electric-motor.ts";
 import { BRAKE_MAX_G, createVehicleBody, slipRatio, stepVehicle, type VehicleBody } from "./simulator.ts";
 import { frontAxleShare } from "./vehicle.ts";
@@ -151,6 +151,7 @@ export class EvSimulator {
   /** Preconditioning (#145): on, heater power now (kW). */
   private precond = false;
   private heaterKw = 0;
+  private ambientC = 20;
   /** Two-speed reduction: gear now, the gear being shifted to, time left of the shift (s). */
   private gear = 1;
   private nextGear = 1;
@@ -189,18 +190,21 @@ export class EvSimulator {
   }
 
   /**
-   * "Vorspulen" (#145): jumps to the end of preconditioning. The pack reaches its target, the heat energy C·ΔT
-   * (the heater turns all of its power into heat) leaves the pack. Call it after the first step (that one sets the
-   * pack to the ambient temperature). Returns the time skipped, s (0 when there is nothing to heat).
+   * "Vorspulen" (#145): jumps to the end of preconditioning. Runs the same heater and battery model as step() in 1 s
+   * steps (no drive, no auxiliaries) until the pack is ready, so temperature and SoC are the integrated result.
+   * Call it after the first step (that one sets the pack to the ambient temperature). Returns the time skipped, s.
    */
   fastForwardPrecondition(): number {
     const b = this.ev.battery;
-    const dT = PRECOND_TARGET_C - this.bat.tempC;
-    if (dT <= 0 || this.bat.soc <= 0) return 0;
-    const kWh = (packMassKg(b) * 1000 * dT) / 3.6e6;
-    // shortcut: energy over the nominal voltage (U changes little over a few % SoC)
-    this.bat = { ...this.bat, tempC: PRECOND_TARGET_C, soc: clamp(this.bat.soc - (kWh * 1000) / (nominalV(b) * packAh(b)), 0, 1) };
-    return (kWh / this.heaterMaxKw()) * 3600;
+    let t = 0;
+    while (this.bat.tempC < PRECOND_READY_C && this.bat.soc > 0 && t < 6 * 3600) {
+      const q = clamp(PRECOND_TARGET_C - this.bat.tempC, 0, 1) * this.heaterMaxKw();
+      this.bat = stepBattery(b, this.bat, q, 1, this.ambientC, q, PRECOND_TARGET_C);
+      this.energy += q / 3600;
+      this.tripKwh += q / 3600;
+      t += 1;
+    }
+    return t;
   }
 
   /** Hybrid P2 / mild (issue #157): the gearbox ratio in front of motor 0 changed; its rotor speed follows. */
@@ -260,7 +264,7 @@ export class EvSimulator {
     const ev = this.ev;
     const b = ev.battery;
     const x = this.x;
-    const ambientC = fin(input.ambientC, 20);
+    const ambientC = (this.ambientC = fin(input.ambientC, 20));
     if (!this.initialised) {
       // "warm start": battery and motors at operating temperature (preconditioned 30 °C)
       const t0 = input.startWarm ? Math.max(ambientC, 30) : ambientC;
@@ -531,7 +535,7 @@ export class EvSimulator {
       motorKw: pMech, rangeKm: (remain / basis) * 100, kwhPer100: kmh > 5 ? (pDc / kmh) * 100 : Number.NaN, tripKwhPer100: trip,
       batteryC: this.bat.tempC, motorC, driveMode: mode, maxDischargeKw: bl.maxDischargeKw, maxChargeKw: bl.maxChargeKw,
       frontNm, rearNm, limitedBy: limit, energyKwh: this.energy, regenKwh: this.regen, heaterKw: this.heaterKw,
-      ...(this.precond ? { precondC: PRECOND_TARGET_C, precondReady: this.bat.tempC >= PRECOND_TARGET_C - 1.5 } : {}),
+      ...(this.precond ? { precondC: PRECOND_TARGET_C, precondReady: this.bat.tempC >= PRECOND_READY_C } : {}),
       ...(this.ev.twoSpeed ? { gear: this.gear, shifting: this.shiftT > 0 } : {}),
     };
   }

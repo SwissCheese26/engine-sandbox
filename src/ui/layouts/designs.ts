@@ -10,7 +10,44 @@ export type CockpitDesignId =
  * Stored choice: a design, or "auto" = by vehicle (the library car's own cluster if it has one, else motorcycle →
  * "motorrad", truck/bus → "truck", electric → "etacho", else "classic").
  */
-export type CockpitChoice = CockpitDesignId | "auto";
+export type CockpitChoice = SkinId | "auto";
+
+/** A player's own design from a photo (#158): `custom-<id>`, a skin of "classic" with its own colours and DialTheme. */
+export type CustomDesignId = `custom-${string}`;
+/** What `data-skin` and the dial theme go by: a built-in design or a custom one. */
+export type SkinId = CockpitDesignId | CustomDesignId;
+/** The CSS tokens a custom design sets (the same ones every built-in design sets in cockpit-designs.css). */
+export const CUSTOM_COLOR_KEYS = ["housing", "face", "ring", "light", "dim", "needle", "redline"] as const;
+export type CustomColors = Record<(typeof CUSTOM_COLOR_KEYS)[number], string>;
+export interface CustomDesign {
+  id: CustomDesignId;
+  name: string;
+  /** Large round dials: 1 = speedometer only (revs as a bar), 2 = speedometer and rev counter, 3 = plus big small dials. */
+  dials: 1 | 2 | 3;
+  colors: CustomColors;
+  dial: DialTheme;
+}
+let customs: readonly CustomDesign[] = [];
+/** The saved custom designs (custom-designs.ts loads them from localStorage). */
+export function setCustomDesigns(list: readonly CustomDesign[]) {
+  customs = list;
+}
+export function customDesigns(): readonly CustomDesign[] {
+  return customs;
+}
+export function isCustomId(v: unknown): v is CustomDesignId {
+  return typeof v === "string" && /^custom-[a-z0-9]{1,20}$/.test(v);
+}
+export function customDesign(id: string): CustomDesign | undefined {
+  return customs.find((d) => d.id === id);
+}
+/** CSS custom properties of a custom design on the `.ck` root. */
+export function customTokens(c: CustomColors): Record<string, string> {
+  return {
+    "--ck-housing": c.housing, "--ck-face": c.face, "--ck-ring": c.ring, "--ck-light": c.light, "--ck-dim": c.dim,
+    "--ck-needle": c.needle, "--ck-redline": c.redline, "--ck-hub": c.face, "--ck-lcd": c.face, "--ck-off": c.housing,
+  };
+}
 
 /** How a round dial is drawn. Colours come from the CSS tokens (--ck-face, --ck-needle, …) of the design. */
 export interface DialTheme {
@@ -83,7 +120,7 @@ export const AUTO_DESIGN = { id: "auto", label: "Automatisch nach Fahrzeug", hin
 export const DESIGN_CHOICES: readonly { id: CockpitChoice; label: string; hint: string }[] = [AUTO_DESIGN, ...COCKPIT_DESIGNS];
 
 export function isCockpitChoice(v: unknown): v is CockpitChoice {
-  return v === "auto" || isCockpitDesign(v);
+  return v === "auto" || isCockpitDesign(v) || isCustomId(v);
 }
 
 /**
@@ -106,7 +143,8 @@ export function carDesign(carId: string, declared?: string): CockpitDesignId | u
 }
 
 /** The design whose arrangement and readouts a design uses (itself, or the one it is a skin of). */
-export function layoutOf(id: CockpitDesignId): CockpitDesignId {
+export function layoutOf(id: SkinId): CockpitDesignId {
+  if (isCustomId(id)) return "classic";
   return COCKPIT_DESIGNS.find((d) => d.id === id)?.layout ?? id;
 }
 
@@ -114,7 +152,9 @@ export function layoutOf(id: CockpitDesignId): CockpitDesignId {
  * The design in effect for a stored choice and the vehicle kind on the dyno. On "auto" a car's own cluster
  * (`preferred`, see carDesign) wins over the rules by kind.
  */
-export function resolveDesign(choice: CockpitChoice, vehicleKind: string, electric = false, preferred?: CockpitDesignId): CockpitDesignId {
+export function resolveDesign(choice: CockpitChoice, vehicleKind: string, electric = false, preferred?: CockpitDesignId): SkinId {
+  // a deleted custom design falls back to the classic cluster
+  if (isCustomId(choice)) return customDesign(choice) ? choice : "classic";
   if (choice !== "auto") return choice;
   if (preferred) return preferred;
   if (electric) return "etacho";
@@ -126,7 +166,8 @@ export function isCockpitDesign(v: unknown): v is CockpitDesignId {
   return typeof v === "string" && COCKPIT_DESIGNS.some((d) => d.id === v);
 }
 
-export function dialTheme(id: CockpitDesignId): DialTheme {
+export function dialTheme(id: SkinId): DialTheme {
+  if (isCustomId(id)) return customDesign(id)?.dial ?? DEFAULT_DIAL_THEME;
   return COCKPIT_DESIGNS.find((d) => d.id === id)?.dial ?? DEFAULT_DIAL_THEME;
 }
 
@@ -188,18 +229,18 @@ export const GAUGE_SHORT: Record<GaugeId, string> = {
 /** What the console shows for the chosen style in a design: "tile" and "segment" are the screen equivalents. */
 export type GaugeDisplay = "round" | "bar" | "tile" | "segment";
 
-export function gaugeKind(id: CockpitDesignId): GaugeKind {
+export function gaugeKind(id: SkinId): GaugeKind {
   return COCKPIT_DESIGNS.find((d) => d.id === id)?.gauges ?? "dial";
 }
 
 /** Round dials only where the design has analogue instruments; screen designs show tiles (round) or segment bars. */
-export function gaugeDisplay(id: CockpitDesignId, style: GaugeStyle): GaugeDisplay {
+export function gaugeDisplay(id: SkinId, style: GaugeStyle): GaugeDisplay {
   if (gaugeKind(id) === "screen") return style === "round" ? "tile" : "segment";
   return style;
 }
 
 /** Hint under the style choice of the picker: says how a screen design shows the choice (empty for dial designs). */
-export function gaugeStyleHint(id: CockpitDesignId): string {
+export function gaugeStyleHint(id: SkinId): string {
   if (gaugeKind(id) !== "screen") return "";
   const label = COCKPIT_DESIGNS.find((d) => d.id === id)!.label;
   return `${label} hat keine Rundinstrumente: „Rund“ erscheint hier als Kachel, „Balken“ als Segmentbalken im Stil des Displays.`;
