@@ -1026,3 +1026,152 @@
 .ck[data-skin="munich-orange"] .ck__dial--rpm .ck__read {
   bottom: 4%;
 }
+
+/* Eigene Designs aus Foto (#158): colours come as tokens on the root (cockpit.ts); the classic arrangement with 1–3
+   large round dials. 1: the speedometer alone, the revs as a bar in the centre display; 3: the small dials grow. */
+.ck[data-dials="1"] .ck__dial--rpm {
+  display: none;
+}
+.ck[data-dials="1"] .ck__main {
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 250px);
+  grid-template-areas: "speed mfd";
+}
+.ck[data-dials="1"] .ck__revbar {
+  display: block;
+  position: relative;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--ck-off);
+}
+.ck[data-dials="3"] .ck-mini .dial {
+  width: 104px;
+  height: 104px;
+}
+@media (max-width: 899px) {
+  .ck[data-dials="1"] {
+    grid-template-areas: "lamps lamps" "speed speed" "minis minis" "mfd mfd" "cruise cruise";
+  }
+  .ck[data-dials="1"] .ck__dial--speed {
+    max-width: 300px;
+  }
+  .ck[data-dials="3"] .ck-mini .dial {
+    width: 88px;
+    height: 88px;
+  }
+}
+
+/* the dialog: photo and live preview side by side, then the fields */
+.photodesign {
+  width: min(760px, calc(100vw - 24px));
+}
+.photodesign__pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+.photodesign__pick .btn:focus-within {
+  box-shadow: var(--focus);
+}
+.photodesign__status:empty {
+  display: none;
+}
+.photodesign__review {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.photodesign__compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.photodesign__compare figure {
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  min-width: 0;
+  font-size: var(--fs-12);
+}
+.photodesign__compare img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #000;
+}
+.photodesign__ck {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  min-height: 120px;
+  border-radius: 40px 40px 6px 6px / 18px 18px 6px 6px;
+  background: var(--ck-housing);
+}
+.photodesign__ck[data-dials="1"] {
+  grid-template-columns: minmax(0, 160px);
+  justify-content: center;
+}
+.photodesign__ck[data-dials="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.photodesign__ck .dial {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.photodesign__facts {
+  margin: 0;
+  font-size: var(--fs-14);
+}
+.photodesign__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-2) var(--space-3);
+  font-size: var(--fs-14);
+}
+.photodesign__fields label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.photodesign__fields select,
+.photodesign__fields input[type="text"] {
+  min-height: 32px;
+  max-width: 100%;
+  min-width: 0;
+}
+.photodesign__fields input[type="color"] {
+  width: 40px;
+  height: 32px;
+  padding: 0;
+}
+.photodesign__name {
+  grid-column: 1 / -1;
+}
+.photodesign__saved h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-16);
+}
+.photodesign__saved ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+.photodesign__saved li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.photodesign__saved input {
+  min-height: 32px;
+  min-width: 0;
+  flex: 1;
+}

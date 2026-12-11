@@ -100,7 +100,7 @@ export async function cockpitWidthChecks({ browser, base, outDir, failures, erro
     // the combustion car also on the engine dyno ("Frei hochdrehen"), where the speedometer has no speed
     for (const [drive, car, mode] of [...CARS.map(([d, c]) => [d, c, "vehicle"]), ["motorpruefstand", CARS[0][1], "free"]]) {
       await loadCar(page, car, mode);
-      const designs = await page.$$eval('select[data-control="ck-design"] option', (o) => o.map((x) => x.value));
+      const designs = await page.$$eval('select[data-control="ck-design"] option', (o) => o.map((x) => x.value).filter((v) => v !== "photo"));
       for (const d of designs) {
         await page.selectOption('select[data-control="ck-design"]', d);
         await page.waitForTimeout(150);

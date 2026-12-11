@@ -6,7 +6,7 @@
 import { GEARBOX_THERMAL, evSystemPowerKw, gearboxThermalKind, systemFactor, type EngineConfig, type EngineSummary, type GearboxThermalSpec } from "../../core/index.ts";
 import { getSettings, prefs, setSettings } from "../settings.ts";
 import { Dial, type DialScale } from "./dial.ts";
-import { GAUGE_IDS, GAUGE_LABEL, GAUGE_SHORT, dialTheme, gaugeDisplay, gaugeStyleHint, isFieldId, type CockpitDesignId, type GaugeId } from "./designs.ts";
+import { GAUGE_IDS, GAUGE_LABEL, GAUGE_SHORT, dialTheme, gaugeDisplay, gaugeStyleHint, isFieldId, type GaugeId, type SkinId } from "./designs.ts";
 import { fmt } from "../format.ts";
 import { l100Now } from "./fields-logic.ts";
 import { gaugeAvailable, gaugeFraction, gaugeScale, gaugeUnavailableHint, gaugeUnit, gaugeValue, toggleGauge, tuneItems, type GaugeContext } from "./extras-logic.ts";
@@ -39,7 +39,7 @@ export class CockpitExtras {
   private shownKey = "";
   private tuneKey = "";
   private boxes = new Map<GaugeId, HTMLInputElement>();
-  private design: CockpitDesignId = "classic";
+  private design: SkinId = "classic";
   /** Gearbox oil (#53): thresholds of the gearbox on the dyno (null: no vehicle), and whether it reports a value. */
   private gear: GearboxThermalSpec | null = null;
   private gearKind = "";
@@ -110,7 +110,7 @@ export class CockpitExtras {
   }
 
   /** Takes on the look of a cockpit design: its DialTheme on the round pods, tiles/segments on screen designs. */
-  setDesign(id: CockpitDesignId) {
+  setDesign(id: SkinId) {
     this.design = id;
     const t = dialTheme(id);
     for (const p of this.pods) p.dial.setTheme(t);
