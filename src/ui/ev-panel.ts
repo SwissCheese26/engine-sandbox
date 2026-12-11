@@ -2,7 +2,7 @@
 // rows of the Getriebe-Pult's readout list (same look as Tempo, Vmax, Tankinhalt); "Laden auf" takes the place of
 // "Volltanken". Tuning lives on the Werkbank (ev-bench.ts).
 import { DRIVE_MODES, DRIVE_MODE_IDS, HYBRID_MODES, hybridModes } from "../core/index.ts";
-import type { EngineState, EvDriveMode, HybridConfig, HybridMode } from "../core/index.ts";
+import type { EngineState, EvDriveMode, EvState, HybridConfig, HybridMode } from "../core/index.ts";
 import { fmt } from "./format.ts";
 import { prefs } from "./settings.ts";
 import { toUnit } from "./units.ts";
@@ -29,14 +29,27 @@ export class EvStatus {
   private hybrid: Readonly<HybridConfig> | null = null;
   /** Set by the app: charge the battery to this state of charge. */
   onCharge: (soc: number) => void = () => {};
+  /** "Akku vorheizen" (#145): button, its state and the pack temperature when it started. */
+  private preBtn!: HTMLButtonElement;
+  precondition = false;
+  private preFromC = Number.NaN;
+  /** Set by the app: preconditioning switched on or off. */
+  onPrecondition: (on: boolean) => void = () => {};
 
   constructor() {
     const m = document.createElement("div");
     m.className = "evmode";
     m.hidden = true;
     m.innerHTML = `<span class="evmode__label" id="evmode-l">Fahrmodus</span>
-      <div class="evmode__opts" role="radiogroup" aria-labelledby="evmode-l"></div>`;
+      <div class="evmode__opts" role="radiogroup" aria-labelledby="evmode-l"></div>
+      <div class="evmode__opts"><button type="button" class="btn btn--small evmode__pre" data-control="ev-precondition" aria-pressed="false" title="Heizt den Akku mit Strom aus dem Akku auf seine Bestleistungstemperatur. Dauert je nach Außentemperatur 30 … 90 Minuten.">Akku vorheizen</button></div>`;
     this.modeEl = m;
+    this.preBtn = m.querySelector<HTMLButtonElement>(".evmode__pre")!;
+    this.preBtn.addEventListener("click", () => {
+      this.precondition = !this.precondition;
+      this.preFromC = Number.NaN;
+      this.onPrecondition(this.precondition);
+    });
     this.renderModes(DRIVE_MODE_IDS.map((id) => [id, DRIVE_MODES[id]]));
     const row = (label: string, key: string, extra = "") => {
       const d = document.createElement("div");
@@ -68,6 +81,7 @@ export class EvStatus {
     this.hyRows = [row("Verbrenner", "engine"), row("Kraftstoff", "fuel"), row("Energiefluss", "flow")];
     this.rows.splice(1, 0, ...this.hyRows);
     for (const r of this.rows) r.querySelectorAll<HTMLElement>("[data-o]").forEach((n) => (this.out[n.dataset.o!] = n));
+    this.out.pre = this.preBtn;
     this.setMode("sport", false);
   }
 
@@ -97,6 +111,7 @@ export class EvStatus {
   private syncHybridRows() {
     for (const r of this.hyRows) r.hidden = !this.shown || !this.hybrid;
     this.chargeRow.hidden = !this.shown || (!!this.hybrid && !this.hybrid.plugIn);
+    this.preBtn.hidden = this.chargeRow.hidden;
   }
 
   setMode(m: EvDriveMode | HybridMode, notify: boolean) {
@@ -133,10 +148,28 @@ export class EvStatus {
       this.put("fuel", `${fmt(hy.fuelLh, 1)} l/h`);
       this.put("flow", flowText(hy));
     }
+    if (ev.precondC === undefined) this.preFromC = Number.NaN;
+    else if (Number.isNaN(this.preFromC)) this.preFromC = ev.batteryC;
+    this.preBtn.setAttribute("aria-pressed", String(ev.precondC !== undefined));
+    this.preBtn.classList.toggle("is-ready", !!ev.precondReady);
+    this.preBtn.disabled = ev.driveMode === "drag";
+    this.put("pre", precondText(ev, this.preFromC, u.temp));
     const moving = speedKmh > 0.5;
     for (const b of this.chargeBtns) b.disabled = moving;
   }
 }
+
+/** Label of the "Akku vorheizen" button (#145): off, "Vorheizen 23 → 52 °C · 40 %", or ready. */
+export function precondText(ev: Pick<EvState, "batteryC" | "precondC" | "precondReady">, fromC: number, unit: string): string {
+  if (ev.precondC === undefined) return "Akku vorheizen";
+  const T = (c: number) => `${fmt(toUnit("temp", c, unit))}`;
+  if (ev.precondReady) return `Akku bereit · ${T(ev.batteryC)} ${unit}`;
+  const from = Number.isFinite(fromC) ? fromC : ev.batteryC;
+  const pct = clamp01((ev.batteryC - from) / Math.max(0.1, ev.precondC - from));
+  return `Vorheizen ${T(from)} → ${T(ev.precondC)} ${unit} · ${Math.round(pct * 100)} %`;
+}
+
+const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 /** One line for the power flow (#157): engine → wheels / battery, battery ↔ motor. */
 export function flowText(hy: NonNullable<EngineState["hybrid"]>): string {

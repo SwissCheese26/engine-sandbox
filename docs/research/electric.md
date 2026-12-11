@@ -103,6 +103,23 @@ SoC durch Ladungszählung dSoC/dt = −I/(3600·Q). Restenergie = ∫ U_OCV dQ v
 Verbrauch; der Verbrauch ist auf den ersten Kilometern der WLTP-Wert, danach zunehmend der Fahrtdurchschnitt (Übergang
 2 … 20 km). Nebenverbraucher (12-V-Bordnetz, Pumpen, Steuergeräte) ≈ 0,4 kW **[S]**.
 
+### 3.6 Akku vorheizen und Drag-Modus (#145)
+
+- **Warum:** Der Innenwiderstand folgt Arrhenius (§3.2). Bei −5 °C ist er beim Plaid-Pack etwa 2,6-mal so groß wie bei
+  25 °C, die Entladegrenze U_OCV/2R bzw. (U_OCV − U_min)/R fällt von ≈ 840 kW (30 °C) auf ≈ 470 kW. Kalt begrenzt also
+  der Widerstand, heiß (> 55 °C) das BMS (§3.3). Ein eigener Kälte-Abschlag ist nicht nötig.
+- **Tesla „Drag Strip Mode“:** „preconditions the Battery and drive unit to ideal operating temperatures for timed
+  acceleration“, hält den Akku danach „within an optimal temperature range“ und schaltet nach drei Stunden ab (Tesla
+  Model S Owner's Manual, „Acceleration Modes“). Laut Tesla-Ingenieur heizt der Akku auf seine Idealtemperatur und die
+  Kühlkreise der drei Motoren laufen an, weil die Motoren kalt am besten arbeiten (Jalopnik, „Tesla Engineer
+  Explains What a Model S Plaid Does When You Activate 'Drag Strip Mode'“). Tesla nennt keine Temperatur.
+- **Annahmen [S]:** Zieltemperatur 52 °C (Schätzung im Bereich 45 … 55 °C, knapp unter dem BMS-Abschlag ab 55 °C;
+  eine belastbare Quelle für die Zahl fehlt noch), Heizleistung 7 kW aus dem Akku selbst (PTC- bzw. Stator-Heizung, typisch 5 … 10 kW), gekühlter
+  Motorkreis im Drag-Modus 25 °C statt 45 °C. Mit ≈ 625 kJ/K Packwärmekapazität (§3.4) dauert 20 → 52 °C ≈ 45 min
+  und kostet ≈ 5 % SoC, bei −5 °C ≈ 80 min und ≈ 9 %. Ohne Zeitraffer läuft das in Echtzeit.
+- Ist das Ziel erreicht, hält der Kühler den Akku auf 52 °C statt 25 °C. Jeder Start bringt ≈ 0,5 … 1 K
+  Joule-Wärme (§3.4); nach einigen Starts überschreitet der Akku 55 °C und das BMS nimmt Leistung weg.
+
 ## 4 Antriebsstrang
 
 ### 4.1 Untersetzung und Mehrmotor-Allrad
@@ -134,6 +151,7 @@ an die Hinterachse und umgekehrt, wie bei Zwei- und Dreimotor-Autos (Tesla, Luci
 | Chill | 50 % | 45 % | x = 1,6 |
 | Sport | 85 % | 80 % | x = 1,2 |
 | Plaid | 100 % | 100 % | x = 1,0 |
+| Drag | 100 % | 100 % | x = 1,0, dazu Akku vorheizen und Motorkreis 25 °C (§3.6) |
 
 Angelehnt an Teslas „Chill / Sport (Standard) / Plaid“ **[S]**; Tesla nennt keine Zahlen, Chill halbiert in Tests
 etwa die Beschleunigung.
