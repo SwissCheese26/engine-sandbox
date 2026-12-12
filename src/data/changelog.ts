@@ -20,6 +20,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-12",
+    title: "Aufgeräumte Bedienleiste auf dem Tablet",
+    items: [
+      { kind: "behoben", text: "Auf dem Tablet ist die Bedienleiste aufgeräumt: Zündung, Starter, Schaltknöpfe, Bremse und Gas stehen in einer Reihe an denselben Stellen wie am Handy, Prüfstand und Ton öffnest du mit „Prüfstand und Ton“. Nichts liegt mehr übereinander, und alle Knöpfe sind groß genug für den Finger.", refs: [193, 194] },
+    ],
+  },
+  {
     date: "2026-12-11",
     title: "Eigenes Cockpit-Design aus einem Foto, E-Auto: Akku vorheizen und Drag-Modus",
     items: [
