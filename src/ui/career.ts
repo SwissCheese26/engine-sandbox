@@ -5,7 +5,7 @@ import type { Terrain } from "../core/index.ts";
 import {
   CHAPTER1, EVENTS, JOB1, PARTS, PART_LABEL, SCENES, STATION_M, STOP_WINDOW, WHO, activeCar, atStop, carValue, chapterGoals,
   eventOpen, fuelCost, jobPay, libOf, loadCareer, newCareer, openObjectives, partPrice, prizeFor, repairAllCost, repairCost, saveCareer,
-  maxBet, purseOf, sideJobAvailable, sideJobPay, stagePrice, stagePs, wearAfterRun, type CareerState, type Part, type RaceEvent, type RunWear, type Scene,
+  maxBet, purseOf, settleSideJobs, sideJobAvailable, sideJobPay, stagePrice, stagePs, wearAfterRun, type CareerState, type Part, type RaceEvent, type RunWear, type Scene,
 } from "../data/career.ts";
 import {
   DragTimer, QUARTER_M, ROLLOUT_M, VMAX_DIST_M, cachedBotRun, dragScore, indexOf, opponentEntries, opponentsFor, rank, vmaxScore,
@@ -596,7 +596,7 @@ export class CareerScreen {
 
   private jobResult(o: DriveOutcome, wearCost: number) {
     const pay = jobPay(JOB1.pay, o.timeS, JOB1.limitS, o.fuelUsedL, JOB1.budgetL);
-    this.c!.sideJobs = 0;
+    settleSideJobs(this.c!, pay);
     this.pay(pay);
     this.show(`
       <section class="plate result">
@@ -638,7 +638,7 @@ export class CareerScreen {
       bet = place === 1 && finished ? stake : -stake;
       c.bet = 0;
     }
-    c.sideJobs = 0;
+    settleSideJobs(c, prize - e.entry);
     prize += bet;
     if (o.drag && finished) c.best.etS = Math.min(c.best.etS ?? 999, o.drag.etS);
     if (o.vmaxKmh && finished) c.best.vmaxKmh = Math.max(c.best.vmaxKmh ?? 0, o.vmaxKmh);

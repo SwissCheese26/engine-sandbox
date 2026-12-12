@@ -1,7 +1,7 @@
 // Karriere (#42, v1): economy, storage validation, opponents and race timing.
 import { expect, test } from "bun:test";
 import {
-  BEATER_ID, CAREER_KEY, EVENTS, START_MONEY, activeCar, maxBet, purseOf, sideJobPay, stagePrice, stagePs, atStop, carValue, fuelCost, jobPay, libOf, loadCareer, newCareer, openObjectives,
+  BEATER_ID, CAREER_KEY, EVENTS, START_MONEY, activeCar, maxBet, purseOf, settleSideJobs, sideJobPay, stagePrice, stagePs, atStop, carValue, fuelCost, jobPay, libOf, loadCareer, newCareer, openObjectives,
   parseCareer, partPrice, prizeFor, repairAllCost, repairCost, saveCareer, sideJobAvailable, wearAfterRun,
 } from "../../src/data/career.ts";
 import { DragTimer, QUARTER_M, SIXTY_FT_M, ROLLOUT_M, TRAP_M, botRun, dragScore, opponentEntries, opponentsFor, rank, vmaxScore } from "../../src/data/career-race.ts";
@@ -43,6 +43,18 @@ test("no endless money: the duel pays once, bets never exceed the cash, side job
   expect(sideJobPay({ ...c, sideJobs: 1 })).toBe(60);
   // 20 side jobs in a row: less than one podium
   expect(sum).toBeLessThan(600);
+});
+
+test("side job pay resets only after a result that earns money", () => {
+  const c = newCareer();
+  c.sideJobs = 3;
+  settleSideJobs(c, 0); // red light in the free rematch, or the entry back
+  settleSideJobs(c, -30); // DNF: entry lost
+  expect(c.sideJobs).toBe(3);
+  expect(sideJobPay(c)).toBe(15);
+  settleSideJobs(c, 45); // a podium or a delivery
+  expect(c.sideJobs).toBe(0);
+  expect(sideJobPay(c)).toBe(120);
 });
 
 test("tuning price matches the effect: a step that gains nothing is cheap", () => {

@@ -247,6 +247,11 @@ export function sideJobPay(c: CareerState): number {
   return Math.max(15, round5(SIDE_JOB_PAY / 2 ** c.sideJobs));
 }
 
+/** Only a result that earns money (more than the entry back) resets the side job pay; red lights and DNFs do not. */
+export function settleSideJobs(c: CareerState, net: number) {
+  if (net > 0) c.sideJobs = 0;
+}
+
 /** Purse of an event: the rival duel pays once per chapter, rematches only for the bet and honour. */
 export function purseOf(c: CareerState, e: RaceEvent): number {
   return e.rival && e.objective && c.done.includes(e.objective) ? 0 : e.purse;
