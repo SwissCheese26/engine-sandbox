@@ -2604,3 +2604,69 @@ kbd {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+/* ── Tablets with touch (#193) ──────────────────────────────────────────────
+   Between the phone (≤ 700 px) and a PC, a touch screen (html.is-touch from device.ts, also at desktop width) gets
+   the phone's control bar instead of the squeezed desktop one: key, starter (or Ready) and "Prüfstand und Ton" on the
+   left, shift pad, park, brake and gas on the right, in one row, every target ≥ 44 px. Test bench and sound open with
+   "Prüfstand und Ton" as on the phone. Scoped to this range so the phone and desktop rules stay as they are. */
+@media (min-width: 701px) and (max-width: 1366px) {
+  :root.is-touch .deck {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-4);
+  }
+  :root.is-touch .console {
+    grid-template-columns: 1fr;
+    grid-template-areas: "main" "msg";
+    gap: var(--space-2);
+  }
+  :root.is-touch .console__group--dyno,
+  :root.is-touch .console__group--aux {
+    display: none;
+  }
+  :root.is-touch .deck.show-more .console {
+    grid-template-areas: "main" "dyno" "aux" "msg";
+  }
+  :root.is-touch .deck.show-more .console__group--dyno,
+  :root.is-touch .deck.show-more .console__group--aux {
+    display: flex;
+    justify-content: flex-start;
+  }
+  :root.is-touch .console__more {
+    display: inline-flex;
+  }
+  :root.is-touch :is(.deck, .cell__top, .office__top, dialog) :is(.btn, select) {
+    min-height: 44px;
+  }
+  :root.is-touch .cell__top .bug-btn {
+    min-width: 44px;
+  }
+  /* gas value above its lever, shift pad, park and brake start level with the lever (phone slots) */
+  :root.is-touch :is(.pedal__label, .pedal__hint) {
+    display: none;
+  }
+  :root.is-touch .pedal {
+    grid-template-areas: "value" "track";
+    grid-template-columns: auto;
+    row-gap: var(--space-1);
+    justify-items: center;
+  }
+  :root.is-touch .pedal__value {
+    font-size: var(--fs-14);
+    min-width: 0;
+    text-align: center;
+  }
+  :root.is-touch .pedal__track {
+    height: 92px;
+  }
+  :root.is-touch .parkbtn {
+    --park-h: 92px;
+  }
+  :root.is-touch .pedals {
+    align-items: flex-start;
+  }
+  :root.is-touch .pedals > :is(.shiftpad, .parkbtn, .brakepedal) {
+    align-self: flex-start;
+    margin-top: calc(var(--fs-14) * 1.45 + var(--space-1));
+  }
+}
