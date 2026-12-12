@@ -1384,7 +1384,10 @@ export class Drivetrain {
     s.ratio = ratio;
 
     // --- clutch: automatic launch control and shift interruption
-    const inputRpm = s.gear > 0 ? (v / this.vehicle.wheelRadiusM) * ratio * s.finalDrive * RAD_TO_RPM : 0;
+    // rolling against the gear (back down a slope with the clutch open, #126): the input shaft turns backwards, the
+    // launch logic sees it at rest, so the clutch only bites from the launch (pedal), never "synchronised"
+    const against = this.vSigned * (s.reverse ? -1 : 1) < -0.05;
+    const inputRpm = s.gear > 0 && !against ? (v / this.vehicle.wheelRadiusM) * ratio * s.finalDrive * RAD_TO_RPM : 0;
     let clutch: number;
     let torqueRatio = 1;
     let launchHoldRpm = 0;
@@ -1709,15 +1712,15 @@ export class Drivetrain {
   }
 
   /**
-   * Issue #126: route position from the signed road speed (#48; backwards it decreases, the terrain profiles are
-   * periodic, so a negative position is valid) and the speed magnitude the rest of the drivetrain works on.
+   * Issue #126: route position from the signed road speed (#48; backwards it decreases, stopping at the start of the
+   * route – the climbs would otherwise wrap to their top) and the speed magnitude the rest of the drivetrain works on.
    */
   private trackRoad(dt: number, engine: EngineState): number {
     const vs = engine.vehicleSpeedMs ?? 0;
     if (!Number.isFinite(vs)) return vs;
     this.vSigned = vs;
     if (dt > 0 && dt < 1) {
-      this.positionM += vs * dt;
+      this.positionM = Math.max(0, this.positionM + vs * dt);
       this.updateRoad(dt);
     }
     return Math.abs(vs);

@@ -63,6 +63,8 @@ test("in N the car rolls back down an uphill slope (gravity); with 1st engaged i
   r.dt.shift(-1);
   run(r, 0.5, 0, 1);
   expect(r.dt.state.gear).toBe(0);
+  r.dt.setPosition(500);
+  run(r, 0.1);
   const x0 = r.dt.state.positionM!;
   run(r, 4);
   expect(v(r)).toBeLessThan(-2);
@@ -129,6 +131,7 @@ test("the reverse speed is limited: electronically on automatics and EVs, by the
 test("distance accounting: odometer and trip count |distance|, the route position runs backwards", () => {
   const r = cruiseRig("car-vw-golf6-tdi");
   intoReverse(r);
+  r.dt.setPosition(500);
   const km0 = r.trip.data.total.km;
   const x0 = r.dt.state.positionM!;
   run(r, 10, 0.3);
@@ -136,4 +139,38 @@ test("distance accounting: odometer and trip count |distance|, the route positio
   expect(back).toBeGreaterThan(10);
   expect((r.trip.data.total.km - km0) * 1000).toBeCloseTo(back, 0);
   expect(r.trip.data.tripA.km).toBeGreaterThan(0);
+});
+
+test("10 % uphill in 1st / D with Auto-Hold off: clutch open rolls back, a converter creeps against it; Auto-Hold holds", () => {
+  const roll = (id: string, autoHold: boolean) => {
+    const r = cruiseRig(id);
+    r.dt.setEnvironment({ gradePct: 10 });
+    r.dt.setAutoHold(autoHold);
+    r.dt.setParkingBrake(autoHold);
+    run(r, 3);
+    return { r, kmh: v(r) * 3.6 };
+  };
+  // manual and DSG: clutch open at standstill without gas, gravity wins (m·g·sin θ ≈ 0.1·m·g)
+  for (const id of ["car-vw-golf6-tdi", "car-vw-golf7-gti"]) {
+    const { r, kmh } = roll(id, false);
+    expect(kmh).toBeLessThan(-3);
+    expect(r.dt.state.gear).toBe(1);
+    expect(r.sim.state.running).toBe(true);
+    // gas: the clutch bites, the slipping clutch stops the roll and the car climbs, no stall
+    run(r, 6, 0.6);
+    expect(v(r)).toBeGreaterThan(1);
+    expect(r.sim.state.running).toBe(true);
+    // Auto-Hold on (default): held as before
+    expect(Math.abs(roll(id, true).kmh)).toBeLessThan(0.1);
+  }
+  // converter (530d, ZF 8HP): stall creep force at idle beats 10 % – no rollback
+  expect(roll("car-bmw-530d-e60", false).kmh).toBeGreaterThan(0);
+});
+
+test("in R the uphill route position stops at 0 (no wrap to the top of the climb)", () => {
+  const r = cruiseRig("car-vw-golf6-tdi");
+  r.dt.setEnvironment({ terrain: "uphill" });
+  intoReverse(r);
+  run(r, 6, 0.3);
+  expect(r.dt.state.positionM!).toBe(0);
 });
