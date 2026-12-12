@@ -4,6 +4,12 @@ Alle sichtbaren Änderungen an der Prüfzelle, neueste zuerst. Aufbau nach [Keep
 
 _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `bun scripts/changelog.ts` ausführen._
 
+## 2026-12-12 – Karriere: Kapitel 1
+
+### Neu
+
+- Tor 4 ist offen: die Karriere. Du erbst die Werkstatt von Onkel Heinz, seinen alten C1 mit 214 000 km und 3000 €. Gerd von nebenan hilft dir, Dennis von der Nightline-Crew lacht dich aus. In Kapitel 1 fährst du zur Tankstelle und tankst selbst (Zapfhahn halten), lieferst Ersatzteile mit Zeit- und Spritbudget aus, fährst die Freitagabend-Viertelmeile mit Startampel (Reaktion, 60 ft, ET, Trap) und forderst Dennis zum Duell, mit Wette. Gewertet wird nach Index: Jedes Auto fährt gegen die Bestzeit seines eigenen Modells. Verschleiß aus der Fahrt kostet Reparatur, in der Werkstatt kaufst du Stage 1–3 mit Prüfstandslauf vorher und nachher. Wer pleite ist, hilft Gerd beim Sortieren. ([#42](https://github.com/SwissCheese26/engine-sandbox/issues/42), [#192](https://github.com/SwissCheese26/engine-sandbox/issues/192))
+
 ## 2026-12-11 – Eigenes Cockpit-Design aus einem Foto
 
 ### Neu
