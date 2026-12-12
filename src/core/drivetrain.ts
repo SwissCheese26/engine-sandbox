@@ -86,13 +86,30 @@ export interface GearboxSpec {
   converterLockRpm?: number;
   /** Hydrodynamic torque converter of the "automatic" gearbox type (issue #14, converter.ts). */
   converter?: ConverterSpec;
+  /** Reverse gear ratio (issue #126); unset = the 1st gear's ratio (reverseRatio()). */
+  reverseRatio?: number;
 }
+
+/** Reverse ratio of a gearbox (issue #126): its own, else ≈ 1st gear (car gearboxes: R ≈ 0.9–1.1 × 1st) [S: estimate]. */
+export function reverseRatio(g: GearboxSpec): number {
+  return g.reverseRatio ?? g.ratios[0]!;
+}
+
+/** Below this speed R (or a forward gear out of a backwards roll) may be engaged, km/h (issue #126) [S: estimate]. */
+export const REVERSE_ENGAGE_KMH = 1;
+/**
+ * Electronic reverse speed limit of electric drives and automatic gearboxes (VCU/TCU), km/h (issue #126,
+ * vehicle.md §3): production cars cap reverse at ≈ 20–30 km/h [S: estimate]. Manual gearboxes: the gear limit
+ * (limiter in R).
+ */
+export const REVERSE_LIMIT_KMH = 25;
 
 /** Typical ratios [S]: VW MQ350 6-speed manual, DQ381 7-speed DSG, generic chain CVT. */
 export const GEARBOXES: Record<GearboxType, GearboxSpec> = {
-  manual: { ratios: [3.77, 2.09, 1.47, 1.1, 0.87, 0.71], finalDrive: 3.45, efficiency: 0.93, shiftTimeS: 0.35 },
-  dsg: { ratios: [3.56, 2.53, 1.59, 1.02, 0.79, 0.66, 0.55], finalDrive: 3.9, efficiency: 0.92, shiftTimeS: 0.1 },
-  cvt: { ratios: [2.63, 0.38], finalDrive: 4.1, efficiency: 0.87, shiftTimeS: 0 },
+  // reverse ratios (issue #126) of manual, DSG and CVT: estimates near the 1st gear / low ratio [S: estimate]
+  manual: { ratios: [3.77, 2.09, 1.47, 1.1, 0.87, 0.71], finalDrive: 3.45, efficiency: 0.93, shiftTimeS: 0.35, reverseRatio: 3.6 },
+  dsg: { ratios: [3.56, 2.53, 1.59, 1.02, 0.79, 0.66, 0.55], finalDrive: 3.9, efficiency: 0.92, shiftTimeS: 0.1, reverseRatio: 2.9 },
+  cvt: { ratios: [2.63, 0.38], finalDrive: 4.1, efficiency: 0.87, shiftTimeS: 0, reverseRatio: 2.63 },
   // Honda CBR1000RR SC59 (2008–2016, owner's manual): gears 2.286/1.778/1.500/1.333/1.214/1.138, primary 1.717 ×
   // chain 42/16 = 2.625 → "final drive" 4.51 (primary and secondary combined). Primary gear + gearbox + chain ≈ 0.92.
   // shiftTimeS = quickshifter upshift (ignition cut); downshift with blipper see SEQ_DOWNSHIFT_S.
@@ -101,7 +118,8 @@ export const GEARBOXES: Record<GearboxType, GearboxSpec> = {
   // converter with stall ≈ 2300 rpm, μ₀ 2.0, coupling point 0.87, lock-up from ≈ 1300 rpm turbine speed
   // (docs/research/vehicle.md §4) [S]
   automatic: {
-    ratios: [4.714, 3.143, 2.106, 1.667, 1.285, 1.0, 0.839, 0.667], finalDrive: 3.2, efficiency: 0.91, shiftTimeS: 0.25,
+    // R 3.317 (ZF 8HP45 data, issue #126) [S]
+    ratios: [4.714, 3.143, 2.106, 1.667, 1.285, 1.0, 0.839, 0.667], finalDrive: 3.2, efficiency: 0.91, shiftTimeS: 0.25, reverseRatio: 3.317,
     converter: { stallRpm: 2300, stallTorqueRatio: 2.0, couplingPoint: 0.87, lockUpRpm: 1300 },
   },
 };
@@ -225,14 +243,15 @@ const BUS_PARAMS: VehicleParams = {
  * a 0.5 s shift; the real AMT interrupts the tractive force during the shift, the model's handover clutch does not [S].
  */
 export const TRUCK_AMT: GearboxSpec = {
-  ratios: [14.93, 11.64, 9.02, 7.04, 5.4, 4.21, 3.54, 2.76, 2.14, 1.67, 1.28, 1.0], finalDrive: 2.533, efficiency: 0.95, shiftTimeS: 0.5,
+  // crawler reverse ≈ 1st gear (issue #126) [S: estimate]
+  ratios: [14.93, 11.64, 9.02, 7.04, 5.4, 4.21, 3.54, 2.76, 2.14, 1.67, 1.28, 1.0], finalDrive: 2.533, efficiency: 0.95, shiftTimeS: 0.5, reverseRatio: 13.9,
 };
 /**
  * ZF EcoLife 6 AP (6-speed converter automatic of city buses, ZF data sheet) with i = 4.78 [S]. Converter type
  * "automatic" since issue #14: stall ≈ 1600 rpm, μ₀ ≈ 1.8, lock-up from ≈ 1100 rpm (vehicle.md §4) [S].
  */
 export const BUS_AUTOMATIC: GearboxSpec = {
-  ratios: [3.36, 1.91, 1.42, 1.0, 0.72, 0.62], finalDrive: 4.78, efficiency: 0.9, shiftTimeS: 0.3,
+  ratios: [3.36, 1.91, 1.42, 1.0, 0.72, 0.62], finalDrive: 4.78, efficiency: 0.9, shiftTimeS: 0.3, reverseRatio: 4.0, // R [S: estimate]
   converter: { stallRpm: 1600, stallTorqueRatio: 1.8, couplingPoint: 0.85, lockUpRpm: 1100 },
 };
 
@@ -264,8 +283,10 @@ export const VEHICLES: Record<VehicleKind, VehiclePreset> = {
 
 export interface DrivetrainState {
   type: GearboxType;
-  /** 0 = neutral, 1 … n. For CVT: 1 while driving. */
+  /** 0 = neutral, 1 … n. For CVT: 1 while driving. In reverse 1 (see `reverse`). */
   gear: number;
+  /** Issue #126: reverse gear engaged (electric: motors reversed). gearLabel() shows "R"; speedKmh stays the magnitude. */
+  reverse?: boolean;
   gearCount: number;
   /** Current gearbox ratio (CVT: continuous). */
   ratio: number;
@@ -274,6 +295,7 @@ export interface DrivetrainState {
   manualMode: boolean;
   shifting: boolean;
   clutch: number;
+  /** Speed magnitude km/h (speedometer); the direction is in EngineState.vehicleSpeedMs (issue #126). */
   speedKmh: number;
   maxSpeedKmh: number;
   /** Stopwatch 0–100 km/h: running time and last result. */
@@ -430,6 +452,8 @@ export class Drivetrain {
   private launchCap = 1;
   private gearDwell = 0;
   private lastSpeedMs = 0;
+  /** Signed road speed of the last frame, m/s (< 0 = backwards, issue #126). */
+  private vSigned = 0;
   /** Fuel tank of the vehicle (drained by the app from the engine's fuel flow on the chassis dyno). */
   readonly tank = new FuelTank(DEFAULT_TANK_L.car);
   /** Issue #48: distance along the route and the road there (gradient, altitude). */
@@ -521,7 +545,7 @@ export class Drivetrain {
   private fresh(type: GearboxType, finalDrive: number, speedLimitKmh: number | null): DrivetrainState {
     const g = this.spec;
     return {
-      type, gear: 1, gearCount: this.fixedRatio || type === "cvt" ? 1 : g.ratios.length,
+      type, gear: 1, reverse: false, gearCount: this.fixedRatio || type === "cvt" ? 1 : g.ratios.length,
       ratio: this.fixedRatio ? 1 : g.ratios[0]!, finalDrive, manualMode: !this.evCfg && type === "manual", shifting: false, clutch: 0,
       speedKmh: 0, maxSpeedKmh: 0, t0to100S: null, t0to100Running: null,
       speedLimitKmh, limiting: false, maxSpeedLimited: false, wheelie: false,
@@ -900,6 +924,7 @@ export class Drivetrain {
     this.repairTyres();
     Object.assign(this.st, this.fresh(this.st.type, this.st.finalDrive, this.st.speedLimitKmh), keep);
     this.positionM = 0;
+    this.vSigned = 0;
     this.updateRoad();
   }
 
@@ -1117,7 +1142,9 @@ export class Drivetrain {
    */
   private governor(dt: number, speedKmh: number, pedal: number) {
     const s = this.st;
-    const lim = s.speedLimitKmh;
+    // issue #126: in R the electronic reverse limit (if lower) takes the governor's place
+    const rl = s.reverse ? this.reverseLimitKmh() : null;
+    const lim = rl !== null && (s.speedLimitKmh === null || rl < s.speedLimitKmh) ? rl : s.speedLimitKmh;
     if (lim === null) {
       this.resetGovernor();
       return;
@@ -1169,12 +1196,51 @@ export class Drivetrain {
   shift(dir: 1 | -1) {
     const s = this.st;
     if (s.type === "cvt" || this.evCfg) return;
+    // issue #126: R sits below N (… 2 → 1 → N → R); out of R ▲ goes to N at any speed
+    if (s.reverse) {
+      if (dir > 0) Object.assign(s, { reverse: false, gear: 0, shifting: false });
+      return;
+    }
+    const from = s.shifting ? this.pendingGear : s.gear;
+    if (from === 0 && dir < 0) {
+      // only from an engaged N: ▼ pressed again while the shift to N still runs does not fall through into R
+      if (!s.shifting) this.setReverse(true);
+      return;
+    }
+    // no forward gear while the car rolls backwards (the gear would stop the wheels dead)
+    if (from === 0 && this.vSigned * 3.6 <= -REVERSE_ENGAGE_KMH) return;
     if (isAutomaticType(s.type)) s.manualMode = true;
-    const target = Math.max(0, Math.min(s.gearCount, (s.shifting ? this.pendingGear : s.gear) + dir));
+    const target = Math.max(0, Math.min(s.gearCount, from + dir));
     // DSG refuses a downshift that would over-rev the engine (ECU protection); the manual gearbox lets you
     // do it – the limits model then reports the over-rev (review #19)
     if (isAutomaticType(s.type) && dir < 0 && target > 0 && this.rpmInGear(target, this.lastSpeedMs) > this.cfg.revLimitRpm * 0.97) return;
     this.beginShift(target);
+  }
+
+  /** Issue #126: R possible – every vehicle but a motorcycle. */
+  get canReverse(): boolean {
+    return !isMotorcycleKind(this.kind);
+  }
+
+  /** Electronic reverse speed limit, km/h (issue #126): electric drives and automatic gearboxes; null = gear limit. */
+  reverseLimitKmh(): number | null {
+    return this.evCfg || isAutomaticType(this.st.type) ? REVERSE_LIMIT_KMH : null;
+  }
+
+  /**
+   * Issue #126: engage (true) or leave (false) the reverse gear – only below REVERSE_ENGAGE_KMH (synchromesh-less
+   * reverse idler / motor direction change at standstill, vehicle.md §3) and not on a motorcycle. Leaving R goes to
+   * 1st gear (automatic: D). Returns false when refused.
+   */
+  setReverse(on: boolean): boolean {
+    const s = this.st;
+    if (on === !!s.reverse) return true;
+    if ((on && !this.canReverse) || Math.abs(this.vSigned) * 3.6 >= REVERSE_ENGAGE_KMH) return false;
+    Object.assign(s, { reverse: on, gear: 1, shifting: false });
+    this.pendingGear = 1;
+    if (isAutomaticType(s.type)) s.manualMode = false;
+    this.resetGovernor();
+    return true;
   }
 
   /** DSG: back to D (automatic). */
@@ -1228,15 +1294,11 @@ export class Drivetrain {
     // launch, ASR and the governor all see what the engine is asked for)
     const pedal = this.cc.command(driverPedal);
     const g = this.spec;
-    // the gearbox sees the driven wheels; they run ahead of the road speed while spinning (issue #22)
-    const vRoad = engine.vehicleSpeedMs ?? 0;
-    const v = engine.wheelSpeedMs ?? vRoad;
+    // the gearbox sees the driven wheels; they run ahead of the road speed while spinning (issue #22). Issue #126:
+    // the gearbox logic works on the magnitude (in R the gears turn backwards), the route position on the signed speed
+    const vRoad = this.trackRoad(dt, engine);
+    const v = Math.abs(engine.wheelSpeedMs ?? vRoad);
     this.lastSpeedMs = v;
-    // route position from the road speed (#48): the gradient and altitude follow the profile
-    if (Number.isFinite(vRoad) && dt > 0 && dt < 1) {
-      this.positionM += vRoad * dt;
-      this.updateRoad(dt);
-    }
     this.updateHold(Number.isFinite(vRoad) ? vRoad : 0, pedal, brake, engine);
     const held = !!s.parkingBrake;
     const rpm = engine.rpm;
@@ -1268,7 +1330,7 @@ export class Drivetrain {
     // does not hold the engine in the limiter)
     const conv = s.type === "automatic";
     const schedRpm = conv ? this.rpmInGear(s.gear, v) : rpm;
-    if (isAutomaticType(s.type) && !s.shifting && s.gear > 0) {
+    if (isAutomaticType(s.type) && !s.shifting && s.gear > 0 && !s.reverse) {
       // low-revving truck engines (limit < 3000 rpm, issue #31): top of the schedule 150 rpm below the limit, i.e.
       // ahead of the diesel governor ramp (starts ≈ 200 rpm under the limit, diesel.md §3.2d), so they still upshift
       // at full load; all other engines keep 0.97 × limit unchanged
@@ -1301,7 +1363,8 @@ export class Drivetrain {
 
     // --- ratio
     let ratio: number;
-    if (s.type === "cvt") {
+    if (s.reverse) ratio = reverseRatio(g);
+    else if (s.type === "cvt") {
       // CVT holds a target engine speed set by the pedal (between idle and peak power) [S]
       const nPeak = this.summary.peakPowerRpm;
       // target from the governed pedal, so the CVT does not hold high rpm against the governor (issue #32)
@@ -1321,7 +1384,10 @@ export class Drivetrain {
     s.ratio = ratio;
 
     // --- clutch: automatic launch control and shift interruption
-    const inputRpm = s.gear > 0 ? (v / this.vehicle.wheelRadiusM) * ratio * s.finalDrive * RAD_TO_RPM : 0;
+    // rolling against the gear (back down a slope with the clutch open, #126): the input shaft turns backwards, the
+    // launch logic sees it at rest, so the clutch only bites from the launch (pedal), never "synchronised"
+    const against = this.vSigned * (s.reverse ? -1 : 1) < -0.05;
+    const inputRpm = s.gear > 0 && !against ? (v / this.vehicle.wheelRadiusM) * ratio * s.finalDrive * RAD_TO_RPM : 0;
     let clutch: number;
     let torqueRatio = 1;
     let launchHoldRpm = 0;
@@ -1356,7 +1422,8 @@ export class Drivetrain {
     } else if (s.shifting) {
       // manual: open; DSG: second clutch takes over, slip syncs within the shift; sequential: dog rings
       // disengaged (no torque) while the quickshifter cuts the ignition
-      clutch = s.type === "dsg" ? 0.85 : 0;
+      // (a shift into N opens both clutches – the on-coming one would stall the engine at standstill, issue #126)
+      clutch = s.type === "dsg" && this.pendingGear > 0 ? 0.85 : 0;
     } else if (this.assistSet.launchControl && brake > 0.05 && pedal > 0.5 && vRoad < 0.5 && s.type !== "sequential") {
       // launch control (issue #23): at standstill with brake and throttle the clutch stays open; releasing the brake
       // starts the traction-dosed launch of the next branch [S]. Issue #38: the throttle stays wide open and the
@@ -1476,15 +1543,11 @@ export class Drivetrain {
     s.speedKmh = vRoad * 3.6;
     this.governor(dt, s.speedKmh, pedal);
     this.cc.update(dt, {
-      speedKmh: s.speedKmh, driverPedal, brake, running: engine.running, gear: s.gear,
+      speedKmh: s.speedKmh, driverPedal, brake, running: engine.running, gear: s.reverse ? 0 : s.gear,
       clutchOpen: s.type === "manual" && s.shifting, manual: s.type === "manual", rpm, idleRpm: idle,
       governorKmh: s.speedLimitKmh, holdPedal: this.holdPedal(engine, pedal, ratio),
     });
-    if (s.speedKmh > s.maxSpeedKmh) {
-      s.maxSpeedKmh = s.speedKmh;
-      s.maxSpeedLimited = this.govActive && s.speedLimitKmh !== null && s.speedKmh >= s.speedLimitKmh - 3;
-    }
-    this.track0to100(dt, pedal, brake, engine.running);
+    this.records(dt, pedal, brake, engine.running);
 
     const converter = conv && s.gear > 0 && engine.running && !this.gbFailed ? this.converterCoupling() : undefined;
     // gearbox oil (issue #53): the output shaft turns with the wheels also in N
@@ -1508,6 +1571,7 @@ export class Drivetrain {
       ...(s.shifting ? { shifting: true } : {}),
       ...(converter ? { converter } : {}),
       ...(held ? { parkingBrake: true } : {}),
+      ...(s.reverse ? { reverse: true } : {}),
       ...(launchLimitRpm > 0 ? { launchLimitRpm } : {}),
       ...(torqueLimitNm > 0 ? { torqueLimitNm } : {}),
     };
@@ -1584,13 +1648,9 @@ export class Drivetrain {
   private evInputs(dt: number, engine: EngineState, driverPedal: number, brake: number, ev: EvConfig): VehicleCoupling {
     const s = this.st;
     const pedal = this.cc.command(driverPedal);
-    const vRoad = engine.vehicleSpeedMs ?? 0;
-    const v = engine.wheelSpeedMs ?? vRoad;
+    const vRoad = this.trackRoad(dt, engine);
+    const v = Math.abs(engine.wheelSpeedMs ?? vRoad);
     this.lastSpeedMs = v;
-    if (Number.isFinite(vRoad) && dt > 0 && dt < 1) {
-      this.positionM += vRoad * dt;
-      this.updateRoad(dt);
-    }
     // the "clutch" of an EV is always closed; for the Auto-Hold release it counts as open (drive-away by pedal only)
     // two-speed reduction (Taycan-like): the EvSimulator shifts, the drivetrain shows its gear
     Object.assign(s, { gear: engine.hybrid?.gear ?? engine.ev?.gear ?? 1, gearCount: this.fixedRatio ? (ev.twoSpeed ? 2 : 1) : this.spec.ratios.length, ratio: 1, shifting: !!engine.ev?.shifting, clutch: 0, manualMode: false, launchArmed: false, wheelie: false, electric: true });
@@ -1625,14 +1685,10 @@ export class Drivetrain {
     s.speedKmh = vRoad * 3.6;
     this.governor(dt, s.speedKmh, pedal);
     this.cc.update(dt, {
-      speedKmh: s.speedKmh, driverPedal, brake, running: engine.running, gear: 1, clutchOpen: false, manual: false,
+      speedKmh: s.speedKmh, driverPedal, brake, running: engine.running, gear: s.reverse ? 0 : 1, clutchOpen: false, manual: false,
       rpm: engine.rpm, idleRpm: 0, governorKmh: s.speedLimitKmh, holdPedal: this.holdPedal(engine, pedal, 1),
     });
-    if (s.speedKmh > s.maxSpeedKmh) {
-      s.maxSpeedKmh = s.speedKmh;
-      s.maxSpeedLimited = this.govActive && s.speedLimitKmh !== null && s.speedKmh >= s.speedLimitKmh - 3;
-    }
-    this.track0to100(dt, pedal, brake, engine.running);
+    this.records(dt, pedal, brake, engine.running);
     const motorC = engine.ev?.motorC ?? this.env.ambientC;
     this.gbOilC = motorC;
     Object.assign(s, { gearboxOilC: motorC, gearboxOilWarn: false, gearboxProtect: false, gearboxWear: 0, gearboxFailed: false });
@@ -1651,7 +1707,37 @@ export class Drivetrain {
       airDensityKgM3: airDensity(altitudeToKpa(this.airAltM), this.env.ambientC),
       ...(cut > 0 ? { torqueCut: cut } : {}),
       ...(held ? { parkingBrake: true } : {}),
+      ...(s.reverse ? { reverse: true } : {}),
     };
+  }
+
+  /**
+   * Issue #126: route position from the signed road speed (#48; backwards it decreases, stopping at the start of the
+   * route – the climbs would otherwise wrap to their top) and the speed magnitude the rest of the drivetrain works on.
+   */
+  private trackRoad(dt: number, engine: EngineState): number {
+    const vs = engine.vehicleSpeedMs ?? 0;
+    if (!Number.isFinite(vs)) return vs;
+    this.vSigned = vs;
+    if (dt > 0 && dt < 1) {
+      this.positionM = Math.max(0, this.positionM + vs * dt);
+      this.updateRoad(dt);
+    }
+    return Math.abs(vs);
+  }
+
+  /** Top speed and 0–100 km/h records – forward only (issue #126: reversing neither sets them nor runs the timer). */
+  private records(dt: number, pedal: number, brake: number, running: boolean) {
+    const s = this.st;
+    if (s.reverse || this.vSigned < 0) {
+      s.t0to100Running = null;
+      return;
+    }
+    if (s.speedKmh > s.maxSpeedKmh) {
+      s.maxSpeedKmh = s.speedKmh;
+      s.maxSpeedLimited = this.govActive && s.speedLimitKmh !== null && s.speedKmh >= s.speedLimitKmh - 3;
+    }
+    this.track0to100(dt, pedal, brake, running);
   }
 
   /**
@@ -1703,9 +1789,10 @@ export class Drivetrain {
     return this.lastEffPedal;
   }
 
-  /** Label for the gear indicator: "N", "3", "D4", "M4", "CVT". */
+  /** Label for the gear indicator: "N", "3", "D4", "M4", "CVT", "R" (issue #126). */
   gearLabel(): string {
     const s = this.st;
+    if (s.reverse) return "R";
     if (this.evCfg) return "D";
     if (s.type === "cvt") return s.gear === 0 ? "N" : "D";
     if (s.gear === 0) return "N";

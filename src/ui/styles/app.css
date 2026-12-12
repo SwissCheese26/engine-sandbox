@@ -2397,12 +2397,12 @@ kbd {
   display: none;
 }
 
-/* Schaltknöpfe in der Bedienleiste: ▲ gear ▼ beside brake and gas */
+/* Schaltknöpfe in der Bedienleiste: ▲ gear ▼ R beside brake and gas (R: #126, same height as P R N D) */
 .shiftpad {
   display: grid;
-  grid-template-rows: auto auto auto;
+  grid-template-rows: auto auto auto auto;
   justify-items: center;
-  gap: 4px;
+  gap: 0;
   align-self: flex-end;
 }
 .shiftpad[hidden],
@@ -2431,6 +2431,14 @@ kbd {
 }
 .shiftpad__btn:active {
   background: var(--hammer-light);
+}
+.shiftpad__rev[aria-pressed="true"] {
+  background: var(--signal);
+  color: var(--engrave);
+}
+.shiftpad__rev:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 .shiftpad__btn:focus-visible {
   outline: 2px solid var(--alu);
@@ -2478,6 +2486,10 @@ kbd {
   }
   .deck:has(.shiftpad:not([hidden]):not(.is-auto)) .brakepedal__plate {
     width: 56px;
+  }
+  /* four 44 px rows (▲ gear ▼ R / P R N D, #126): less deck padding so the deck does not grow on phones */
+  .deck:has(.shiftpad:not([hidden])) {
+    padding-block: var(--space-1);
   }
 }
 /* "automatisch" shows the buttons only on touch screens, so it compacts the bar only there */

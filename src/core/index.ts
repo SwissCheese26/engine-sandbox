@@ -45,6 +45,7 @@ export { drivingResistanceN, powerVmaxKmh, tractionCurves } from "./traction.ts"
 export type { TractionEnv, TractionGear, TractionPoint, TractionResult, TractionSetup, TractionVerdict } from "./traction.ts";
 // commercial vehicles (issue #31)
 export { BUS_AUTOMATIC, TRUCK_AMT, isCommercialKind, isMotorcycleKind } from "./drivetrain.ts";
+export { REVERSE_ENGAGE_KMH, REVERSE_LIMIT_KMH, reverseRatio } from "./drivetrain.ts";
 export { engineBrakeTorqueNm } from "./engine-brake.ts";
 export type { EngineBrakeConfig } from "./types.ts";
 export {
@@ -92,7 +93,7 @@ export {
   motorMaxPowerKw, motorMaxTorque, stepMotorTemp, torqueAtCurrent,
 } from "./electric-motor.ts";
 export {
-  BATTERY_CUTOFF_C, BATTERY_DERATE_C, CELL_V_MAX, CELL_V_MIN, PACK_KWH_PER_KG, batteryLimits, cellOcv, chargeAcceptance, currentForPower,
+  BATTERY_CUTOFF_C, BATTERY_DERATE_C, CELL_V_MAX, CELL_V_MIN, PACK_KWH_PER_KG, PRECOND_HEATER_KW, PRECOND_READY_C, PRECOND_TARGET_C, batteryLimits, cellOcv, chargeAcceptance, currentForPower,
   dischargeDerate, nominalV, packAh, packEnergyKwh, packMassKg, packOcv, packResistance, stepBattery,
 } from "./battery.ts";
 export type { BatteryLimits, BatteryState } from "./battery.ts";

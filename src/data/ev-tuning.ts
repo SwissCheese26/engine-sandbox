@@ -539,7 +539,7 @@ function* estimateSteps(setup: CarSetup, tuned: TunedEv): Generator<void, EvEsti
   for (let i = 0; i < 20 * 60 && d.state.t0to100S === null; i++) {
     const vehicle = d.inputs(h, sim.state, 1, 0);
     const s = sim.step(h, { ...inp, vehicle, pedal: d.effectivePedal(1) });
-    if (s.ev?.limitedBy === "traction" && s.vehicleSpeedMs! < 15) traction++;
+    if (s.ev?.limitedBy === "traction" && Math.abs(s.vehicleSpeedMs ?? 0) < 15) traction++;
     if (i % 30 === 29) yield;
   }
   const rated = tuned.ev.ratedKwhPer100 ?? 18;

@@ -48,7 +48,8 @@ describe("power meter, texts", () => {
     expect(consumptionText(18, U)).toEqual({ value: "18,0", unit: "kWh/100 km" });
     expect(consumptionText(Number.NaN, U).value).toBe("–");
     expect(nextDriveMode("chill")).toBe("sport");
-    expect(nextDriveMode("plaid")).toBe("chill");
+    expect(nextDriveMode("plaid")).toBe("drag");
+    expect(nextDriveMode("drag")).toBe("chill");
   });
 });
 

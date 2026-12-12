@@ -22,7 +22,7 @@ const KWH100_UNITS: readonly UnitOpt[] = [
   { unit: "kWh/100 km", decimals: 1, conv: (v) => v },
   { unit: "kWh/100 mi", decimals: 1, conv: (v) => v * 1.609344 },
 ];
-const kmhOf = (s: EngineState) => (s.vehicleSpeedMs ?? 0) * 3.6;
+const kmhOf = (s: EngineState) => Math.abs(s.vehicleSpeedMs ?? 0) * 3.6; // #126: |v| in reverse
 import { FALLBACK_LIMITS as L, egtLimitC, lambdaLimit } from "./limits-fallback.ts";
 
 const SWEEP_START = (135 * Math.PI) / 180; // 7:30 o'clock

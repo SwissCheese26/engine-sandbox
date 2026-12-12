@@ -32,8 +32,8 @@ export const CONV = {
 
 const lin = (unit: string, k: number, decimals: number, off = 0): UnitOpt => ({ unit, decimals, conv: (v) => v * k + off });
 
-/** Vehicle speed in km/h when driving on the chassis dyno, else 0. */
-const kmh = (s?: EngineState) => (s?.vehicleSpeedMs ?? 0) * 3.6;
+/** Vehicle speed in km/h when driving on the chassis dyno, else 0; the magnitude (#126: reverse reads positive). */
+const kmh = (s?: EngineState) => Math.abs(s?.vehicleSpeedMs ?? 0) * 3.6;
 
 export const UNITS = {
   torque: [lin("Nm", 1, 0), lin("lb·ft", 0.737562, 0), lin("kpm", 0.101972, 1)],

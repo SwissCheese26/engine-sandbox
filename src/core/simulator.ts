@@ -525,12 +525,12 @@ export class EngineSimulator {
     s.vehicleSpeedMs = input.dynoMode === "vehicle" ? x.vSpeed : 0;
     if (input.dynoMode === "vehicle" && input.vehicle?.grip !== undefined) {
       s.wheelSpeedMs = x.vWheel;
-      s.wheelSlip = (x.vWheel - x.vSpeed) / Math.max(1, x.vSpeed);
+      s.wheelSlip = (Math.abs(x.vWheel) - Math.abs(x.vSpeed)) / Math.max(1, Math.abs(x.vSpeed)); // #126: on the magnitude, also in reverse
       s.wheelSpin = x.spin;
       s.wheelsLocked = x.locked;
       s.tyreForceN = x.tyreF;
       s.accelMs2 = x.aLong;
-      s.brakeSlip = slipRatio(x.vBrk, x.vSpeed);
+      s.brakeSlip = slipRatio(Math.abs(x.vBrk), Math.abs(x.vSpeed));
       s.absActive = x.absT < 0.3;
       s.absCycles = x.absCycles;
       const demand = clamp(input.vehicle.brake ?? 0, 0, 1) * BRAKE_MAX_G * input.vehicle.vehicle.massKg * G;
@@ -653,6 +653,78 @@ const LOCK_SLIP = -0.3;
  * 0.9·μ·m·g); at standstill it holds the car like before (tiedStep).
  */
 export function stepVehicle(x: Internal, cIn: VehicleCoupling, engineTorqueNm: number, J: number, h: number) {
+  // issue #126 (vehicle.md §3): the speed is signed (< 0 = backwards). The longitudinal model is the same in both
+  // directions, so it runs in a frame whose + axis is the direction of travel (dir). In N the car rolls the way it
+  // moves, or from rest downhill. With a gear in (g = gear direction) the frame is the gear's while the drive holds:
+  // closed clutch, parking brake / Auto-Hold, or a converter whose creep force plus the brake beats the slope. With
+  // the clutch open, or a converter too weak for the slope, gravity rolls the car against the gear (Mitschke/
+  // Wallentowitz [B5]); the drive is then decoupled and a converter's stall creep force resists like a slope.
+  const g = cIn.reverse ? -1 : 1;
+  const geared = cIn.totalRatio > 0;
+  const sinG = Math.sin(Math.atan(clamp(fin(cIn.gradePct ?? 0, 0), -40, 40) / 100));
+  let c = cIn;
+  let tEng = engineTorqueNm;
+  let dir: number;
+  if (!geared) dir = x.vSpeed < 0 || (x.vSpeed === 0 && sinG > 0) ? -1 : 1;
+  else if (cIn.parkingBrake) {
+    // held (Auto-Hold / parking brake): slides back only beyond the holding force (heldStep, vehicle.md §7)
+    const back = x.vSpeed * g < 0 || (x.vSpeed === 0 && g * cIn.vehicle.massKg * G * sinG > parkedHoldN(x, cIn, Math.sqrt(1 - sinG * sinG)));
+    dir = back ? -g : g;
+    if (back) c = { ...cIn, totalRatio: 0, converter: undefined };
+  }
+  else {
+    // rolling against the gear the clutch slips at full slip (torque = engagement × capacity), the engine pulls the
+    // wheels towards the gear's direction and is loaded by it; a converter adds its stall creep force
+    const veh = cIn.vehicle;
+    const m = veh.massKg;
+    const tClutch = cIn.converter ? 0 : clamp(cIn.clutch, 0, 1) * cIn.clutchCapacityNm;
+    const fClutch = Math.min(wheelieLimitN(veh), (tClutch * cIn.totalRatio * clamp(cIn.efficiency, 0.5, 1)) / veh.wheelRadiusM);
+    const hold = (cIn.converter ? converterCreepN(x, cIn) : 0) + fClutch;
+    const brakeN = clamp(cIn.brake ?? 0, 0, 1) * BRAKE_MAX_G * m * G;
+    // at rest a closed clutch keeps the gear's frame (the engine holds or stalls there)
+    const back = x.vSpeed * g < 0 || (x.vSpeed === 0 && tClutch <= CLUTCH_COUPLED * cIn.clutchCapacityNm && g * m * G * sinG > hold + brakeN);
+    dir = back ? -g : g;
+    if (back) {
+      c = { ...cIn, totalRatio: 0, converter: undefined, resistN: hold } as FrameCoupling;
+      tEng -= tClutch;
+    }
+  }
+  if (dir > 0) return stepFrame(x, c, tEng, J, h);
+  // shortcut: the load transfer in the mirrored frame goes to the wrong axle (reverse speeds are low), exact per-axle load when reversing hard matters
+  const flip = () => {
+    x.vSpeed = -x.vSpeed;
+    x.vWheel = -x.vWheel;
+    x.vBrk = -x.vBrk;
+    x.aLong = -x.aLong;
+    x.tyreF = -x.tyreF;
+  };
+  flip();
+  stepFrame(x, { ...c, gradePct: -fin(c.gradePct ?? 0, 0) }, tEng, J, h);
+  flip();
+}
+
+/** Clutch engagement from which a gear holds the car in the gear's direction (issue #126). */
+const CLUTCH_COUPLED = 0.02;
+/** Frame-internal coupling (issue #126): resistN = a force against the direction of travel that acts like a slope. */
+type FrameCoupling = VehicleCoupling & { resistN?: number };
+/** Slope force plus FrameCoupling.resistN, N (+ = against the frame's direction). */
+function gradeForceN(c: VehicleCoupling, m: number, sin: number): number {
+  return m * G * sin + ((c as FrameCoupling).resistN ?? 0);
+}
+
+/**
+ * Drive force of a converter at stall (turbine at rest) with the engine at its current speed, N at the wheel
+ * (issue #126, converter.ts, vehicle.md §4): the creep force that holds the car on a slope in D or R.
+ */
+function converterCreepN(x: Internal, c: VehicleCoupling): number {
+  const veh = c.vehicle;
+  const wEng = x.rpm / RPM_PER_RADS;
+  const t = converterTorques(c.converter!, x.rpm, 0);
+  const tIn = t.turbineNm + clamp(c.clutch, 0, 1) * c.clutchCapacityNm * Math.tanh(wEng / 3);
+  return Math.max(0, Math.min(wheelieLimitN(veh), (tIn * c.totalRatio * clamp(c.efficiency, 0.5, 1)) / veh.wheelRadiusM));
+}
+
+function stepFrame(x: Internal, cIn: VehicleCoupling, engineTorqueNm: number, J: number, h: number) {
   let c = cIn;
   if (c.parkingBrake) {
     // issue #91 review: the wheels lock only at standstill. Still rolling, the hold brakes like a firm service brake –
@@ -694,7 +766,7 @@ export function stepVehicle(x: Internal, cIn: VehicleCoupling, engineTorqueNm: n
   // issue #104: car (practically) standing, driven wheels spinning against their own service brake (brake stand)
   const fBd = c.converter && x.vSpeed <= HOLD_STOP_MS && x.vWheel > 0 ? drivenBrakeN(c, pedalB) : 0;
   const brakeLocked = fBrake > 0 && x.vSpeed > 0.5 && slipRatio(x.vBrk, x.vSpeed) < LOCK_SLIP;
-  const R = roadLoadN(veh, x.vSpeed, airRho(c), gr.cos) + m * G * gr.sin + fBrake;
+  const R = roadLoadN(veh, x.vSpeed, airRho(c), gr.cos) + gradeForceN(c, m, gr.sin) + fBrake;
   const N = drivenAxleLoadN(veh, x.aLong);
   const mW = (veh.drivenWheelInertiaKgM2 ?? (veh.driveLayout === "awd" ? 4 : 2) * WHEEL_INERTIA) / (r * r);
   // tyre force and its slope d F / d vWheel (only the rising part is used for the implicit step)
@@ -769,7 +841,7 @@ export function stepVehicle(x: Internal, cIn: VehicleCoupling, engineTorqueNm: n
     x.rpm = Math.max(0, wEng + de) * RPM_PER_RADS;
     x.vWheel = Math.max(0, w0 + dw);
   }
-  // at rest the vehicle does not roll backwards (brake / road load are friction)
+  // at rest the vehicle does not roll against the frame's direction (brake / road load are friction; R: stepVehicle)
   x.vSpeed = Math.max(0, v0 + dv);
   const s = slipRatio(x.vWheel, x.vSpeed);
   x.tyreF = tyre(x.vWheel);
@@ -890,7 +962,7 @@ function rollingHoldBrake(c: VehicleCoupling): number {
  * Vehicle: the drive force through the turbine/clutch, the downhill force m·g·sin θ (Mitschke/Wallentowitz [B5]) and
  * the static friction of parking brake, Auto-Hold hydraulics (engine running) and service brake, together at most
  * μ·m·g·cos θ (tyre), see holdCapN. The car stays at v = 0 while F_drive − F_grade ≤ F_hold; above the limit it
- * slides forward (no reverse, see §3). A rolling car is braked in stepVehicle (rollingHoldBrake) instead.
+ * slides in the frame's drive direction (stepVehicle mirrors it for R / N backwards, §3). A rolling car is braked in stepVehicle (rollingHoldBrake) instead.
  */
 function heldStep(x: Internal, c: VehicleCoupling, engineTorqueNm: number, J: number, h: number, mu?: number) {
   const veh = c.vehicle;
@@ -919,9 +991,7 @@ function heldStep(x: Internal, c: VehicleCoupling, engineTorqueNm: number, J: nu
   const fWheelie = wheelieLimitN(veh);
   const fDrive = i > 0 ? Math.min(fWheelie, (tIn * i * (tIn >= 0 ? eta : 1 / eta)) / r) : 0;
   const fGrade = m * G * gr.sin;
-  const pedalB = clamp(c.brake ?? 0, 0, 1);
-  const tyreMax = muEff * m * G * gr.cos;
-  const fHold = Math.min(tyreMax, holdCapN(veh, muEff, gr.cos, x.running) + Math.min(pedalB * BRAKE_MAX_G, muEff) * m * G * gr.cos);
+  const fHold = parkedHoldN(x, c, gr.cos, muEff);
   const v0 = x.vSpeed;
   // (practically) at rest – stepVehicle calls this only below HOLD_STOP_MS: static friction holds it at v = 0, beyond
   // the holding force it slides forward
@@ -936,6 +1006,13 @@ function heldStep(x: Internal, c: VehicleCoupling, engineTorqueNm: number, J: nu
   x.locked = x.vSpeed > 0.5;
   x.tyreF = x.vSpeed > 0 ? -SLIDE_FACTOR * fHold : 0;
   x.aLong += ((x.vSpeed - v0) / h - x.aLong) * Math.min(1, h / 0.02);
+}
+
+/** Static holding force of the applied parking brake + Auto-Hold hydraulics + service brake, tyre-limited, N (issue #91). */
+function parkedHoldN(x: Internal, c: VehicleCoupling, cos: number, mu = c.grip !== undefined && Number.isFinite(c.grip) && c.vehicle.driveLayout !== undefined ? Math.max(0.01, c.grip) : 1): number {
+  const m = c.vehicle.massKg;
+  const pedalB = clamp(c.brake ?? 0, 0, 1);
+  return Math.min(mu * m * G * cos, holdCapN(c.vehicle, mu, cos, x.running) + Math.min(pedalB * BRAKE_MAX_G, mu) * m * G * cos);
 }
 
 /** Service-brake force at the driven wheels, N (issue #104, vehicle.ts drivenBrakeN). */
@@ -1012,10 +1089,10 @@ function tiedStep(x: Internal, c: VehicleCoupling, engineTorqueNm: number, J: nu
   const pedalB = clamp(c.brake ?? 0, 0, 1);
   const brakeCapN = mu === undefined ? pedalB * 1.0 * veh.massKg * G : Math.min(pedalB * BRAKE_MAX_G, mu) * veh.massKg * G;
   const atRest = x.vSpeed <= 1e-3;
-  // gradient (issue #23): at rest the car only starts to roll downhill or when the drive beats the slope; it never
-  // rolls backwards (vehicle speed ≥ 0: like a hill-hold assistant, docs/research/vehicle.md §3, Issue #23)
+  // gradient (issue #23): at rest the car only starts to roll downhill or when the drive beats the slope; within the
+  // frame it never rolls against the drive direction (hill-hold, docs/research/vehicle.md §3; stepVehicle mirrors for R)
   const gr = gradeOf(c);
-  const fGrade = veh.massKg * G * gr.sin;
+  const fGrade = gradeForceN(c, veh.massKg, gr.sin);
   const fRes = roadLoadN(veh, x.vSpeed, airRho(c), gr.cos) + fGrade + (atRest ? 0 : brakeCapN);
   const net = (fDrive: number) => (atRest ? Math.max(0, fDrive - fGrade - brakeCapN) : fDrive - fRes);
   x.grip = mu ?? 1;

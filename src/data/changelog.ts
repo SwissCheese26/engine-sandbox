@@ -21,16 +21,19 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-12",
-    title: "Karriere: Kapitel 1",
+    title: "Rückwärtsgang für alle Fahrzeuge, Karriere: Kapitel 1",
     items: [
+      { kind: "neu", text: "Rückwärtsgang für Autos, Lkw, Busse, E-Autos und Hybride (Motorräder haben keinen). Einlegen nur im Stand: Taste R, Knopf R neben den Schaltknöpfen, beim Schaltgetriebe auch ▼ unter N, beim E-Auto und Hybrid der Wähler P R N D. Die Ganganzeige zeigt R, eine weiße R-Leuchte brennt, der Tacho zeigt das Tempo ohne Minus. E-Auto, Hybrid und Automatik fahren rückwärts höchstens 25 km/h, das Schaltgetriebe bis zum Begrenzer im R-Gang. In N rollt das Auto am Berg auch zurück. Rückwärts gefahrene Strecke zählt im Kilometerzähler und im Trip, aber nicht für 0–100 und Vmax.", refs: [126, 190] },
+      { kind: "behoben", text: "Beim DSG würgt Runterschalten nach N im Stand den Motor nicht mehr ab.", refs: [126, 190] },
       { kind: "neu", text: "Tor 4 ist offen: die Karriere. Du erbst die Werkstatt von Onkel Heinz, seinen alten C1 mit 214 000 km und 3000 €. Gerd von nebenan hilft dir, Dennis von der Nightline-Crew lacht dich aus. In Kapitel 1 fährst du zur Tankstelle und tankst selbst (Zapfhahn halten), lieferst Ersatzteile mit Zeit- und Spritbudget aus, fährst die Freitagabend-Viertelmeile mit Startampel (Reaktion, 60 ft, ET, Trap) und forderst Dennis zum Duell, mit Wette. Gewertet wird nach Index: Jedes Auto fährt gegen die Bestzeit seines eigenen Modells. Verschleiß aus der Fahrt kostet Reparatur, in der Werkstatt kaufst du Stage 1–3 mit Prüfstandslauf vorher und nachher. Wer pleite ist, hilft Gerd beim Sortieren.", refs: [42, 192] },
     ],
   },
   {
     date: "2026-12-11",
-    title: "Eigenes Cockpit-Design aus einem Foto",
+    title: "Eigenes Cockpit-Design aus einem Foto, E-Auto: Akku vorheizen und Drag-Modus",
     items: [
       { kind: "neu", text: "Eigenes Design aus Foto: Wähl im Cockpit unter „Design“ ein Foto oder einen Screenshot eines echten Kombiinstruments. Dein Browser liest Farben, Helligkeit und Kontrast und schätzt, ob es ein, zwei oder drei große Rundinstrumente hat. Neben dem Foto siehst du gleich die Vorschau und kannst Farben, Anzahl der Instrumente, Zeiger, Ring, Ziffern und Leuchten anpassen. Das Ergebnis ist nah am Original, aber keine Pixelkopie, und Logos werden nicht übernommen. Gespeichert wird nur das Design, nicht das Foto, und nichts verlässt dein Gerät. Eigene Designs stehen in der Auswahl, lassen sich umbenennen und löschen und haben alles, was die anderen Designs haben.", refs: [158, 188] },
+      { kind: "neu", text: "E-Autos und Plug-in-Hybride haben den Knopf „Akku vorheizen“. Er heizt den Akku mit Strom aus dem Akku auf etwa 52 °C und zeigt den Fortschritt, z. B. „Vorheizen 23 → 52 °C · 40 %“. Das dauert je nach Außentemperatur 20 bis 45 Minuten und kostet ein paar Prozent Ladung. „Vorspulen“ springt sofort ans Ende und zeigt, wie viele Minuten übersprungen wurden. Ein warmer Akku liefert mehr Leistung: Im Winter zieht ein kaltes Auto spürbar schwächer los. Neuer Fahrmodus „Drag“: Plaid mit vorgeheiztem Akku und gekühlten Motoren, das bringt etwas mehr Spitzenleistung. Nach vielen Starts hintereinander wird der Akku zu heiß und die Leistung sinkt.", refs: [145, 189] },
     ],
   },
   {

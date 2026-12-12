@@ -180,7 +180,7 @@ export class HybridSimulator extends EvSimulator {
     const pedal = clamp(fin(input.pedal, 0), 0, 1);
     const brake = clamp(c.brake ?? 0, 0, 1);
     const r = c.vehicle.wheelRadiusM;
-    const v = Math.max(0, prev.vehicleSpeedMs ?? 0);
+    const v = Math.abs(prev.vehicleSpeedMs ?? 0); // #126: signed speed, the wheels turn backwards in R
     const kmh = v * 3.6;
     const eta = ev.gearEfficiency;
     const geared = topo === "p2" || topo === "mild";

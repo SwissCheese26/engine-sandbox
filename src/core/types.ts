@@ -255,6 +255,8 @@ export interface SimInputs {
   fuelEmpty?: boolean;
   /** Electric cars (issue #108, EvSimulator only): drive mode (power limit and pedal map), default "sport". */
   evDriveMode?: EvDriveMode;
+  /** Electric cars and hybrids (issue #145): "Akku vorheizen" on, the pack heater holds the pack at its optimum. Mode "drag" implies it. */
+  evPrecondition?: boolean;
   /** Hybrid drives (issue #157, HybridSimulator only): operating mode of the strategy, default "hybrid". */
   hybridMode?: HybridMode;
 }
@@ -292,6 +294,11 @@ export interface VehicleCoupling {
   vehicle: VehicleParams;
   /** Total ratio engine : wheel (gear × final drive). 0 = neutral. */
   totalRatio: number;
+  /**
+   * Issue #126: reverse gear engaged (electric drive: motors turning backwards). The drive pushes the car backwards
+   * (vehicleSpeedMs < 0); the simulator mirrors its longitudinal model (simulator.ts stepVehicle).
+   */
+  reverse?: boolean;
   /** Driveline efficiency 0 … 1. */
   efficiency: number;
   /** Clutch engagement 0 (open) … 1 (closed). */
@@ -455,7 +462,7 @@ export interface EngineState {
   damage: DamageEvent[];
   /** Starter motor is powered (key in start position and engine not destroyed). */
   starterEngaged: boolean;
-  /** Vehicle speed in m/s (dynoMode "vehicle"; 0 otherwise). */
+  /** Vehicle speed in m/s, signed: < 0 = backwards (issue #126) (dynoMode "vehicle"; 0 otherwise). */
   vehicleSpeedMs?: number;
   /**
    * Overrun afterfire intensity 0 … 1 for the sound engine (pops & bangs, issue #16). 0 = no afterfire.
@@ -623,7 +630,7 @@ export interface EvConfig {
   twoSpeed?: { secondRatio: number; shiftKmh: number };
 }
 
-export type EvDriveMode = "chill" | "sport" | "plaid";
+export type EvDriveMode = "chill" | "sport" | "plaid" | "drag";
 
 /** What limits the drive torque right now (for the UI). */
 export type EvLimit = "none" | "torque" | "power" | "battery" | "thermal" | "traction" | "speed";
@@ -650,6 +657,11 @@ export interface EvState {
   batteryC: number;
   motorC: number;
   driveMode: EvDriveMode;
+  /** Pack heater power now, kW (issue #145; drawn from the pack). */
+  heaterKw: number;
+  /** Preconditioning on: its target temperature, °C, and whether the pack has reached it. */
+  precondC?: number;
+  precondReady?: boolean;
   /** Present battery limits (SoC, temperature, voltage), kW. */
   maxDischargeKw: number;
   maxChargeKw: number;

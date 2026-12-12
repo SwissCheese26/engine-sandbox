@@ -537,7 +537,7 @@ export class ControlTracker {
     this.pedalSlow += (p - this.pedalSlow) * (1 - Math.exp(-dt / 0.15));
 
     // tyres (issue #23): the larger of driving slip (spinning: sliding speed = wheel speed) and braking slip
-    const vVeh = Number.isFinite(s.vehicleSpeedMs) ? s.vehicleSpeedMs! : 0;
+    const vVeh = Number.isFinite(s.vehicleSpeedMs) ? Math.abs(s.vehicleSpeedMs!) : 0; // #126: reverse
     const spin = Number.isFinite(s.wheelSlip) ? Math.max(0, s.wheelSlip!) : 0;
     const brk = Number.isFinite(s.brakeSlip) ? Math.max(0, -s.brakeSlip!) : 0;
     const sq = spin > brk
