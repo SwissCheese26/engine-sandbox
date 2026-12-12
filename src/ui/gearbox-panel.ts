@@ -353,7 +353,8 @@ export class GearboxPanel {
   handleKey(e: KeyboardEvent, down: boolean): boolean {
     if (this.el.hidden || e.ctrlKey || e.metaKey || e.altKey) return false;
     const d = this.drivetrain;
-    if (e.key.toLowerCase() === "r" && d.canReverse && d.state.speedKmh < REVERSE_ENGAGE_KMH && !isTypingTarget(e.target as HTMLInputElement | null)) {
+    // cruise control on (active / overridden): R stays its "resume" key
+    if (e.key.toLowerCase() === "r" && d.canReverse && d.state.speedKmh < REVERSE_ENGAGE_KMH && d.cruise.state.mode === "off" && !isTypingTarget(e.target as HTMLInputElement | null)) {
       if (down && !e.repeat && !this.onReverseKey()) d.setReverse(!d.state.reverse);
       return true;
     }
