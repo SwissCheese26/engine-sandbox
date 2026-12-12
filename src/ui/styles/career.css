@@ -335,23 +335,30 @@
   overflow-x: auto;
 }
 .result__tab {
+  /* fits 360 px: the driver column wraps, the number columns stay on one line */
   width: 100%;
   border-collapse: collapse;
   font-size: var(--fs-14);
 }
 .result__tab th,
 .result__tab td {
-  white-space: nowrap;
-  padding: 2px 4px;
+  padding: 2px 3px;
   text-align: left;
+  vertical-align: top;
+}
+.result__tab .num,
+.result__tab th {
+  white-space: nowrap;
 }
 .result__tab small {
   display: block;
   font-size: var(--fs-12);
-  max-width: 11em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+.result__red,
+.result__tab .is-red {
+  color: var(--ink-torque);
+  font-weight: 700;
 }
 .result__tab .is-me {
   background: var(--alu-shade);
@@ -393,6 +400,12 @@
 }
 .rhud__tree i.g.on {
   background: #3fbf4f;
+}
+.rhud__tree i.r.on {
+  background: var(--ink-torque);
+}
+.rhud__main.is-red {
+  color: var(--ink-torque);
 }
 .rhud__main {
   font-family: var(--font-num);

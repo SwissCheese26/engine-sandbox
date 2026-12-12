@@ -1188,7 +1188,7 @@ try {
   // #158: own design from a photo at 390 px (tests/e2e/photo-design.mjs)
   if (!skipped) await photoDesignChecks({ browser, base, outDir, failures, errors });
   // Karriere (#42): beater, drag race to the result, bet, repair and tuning at 390 and 360 px (tests/e2e/career.mjs)
-  for (const [label, viewport] of [["mobile", { width: 390, height: 844 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await careerChecks({ browser, base, outDir, failures, errors, label, viewport });
+  for (const [label, viewport, design] of [["mobile", { width: 390, height: 844 }], ["small", { width: 360, height: 740 }, "race"]]) if (!skipped) await careerChecks({ browser, base, outDir, failures, errors, label, viewport, design });
 } catch (e) {
   failures.push(`Ausnahme: ${e?.stack ?? e}`);
 } finally {

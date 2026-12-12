@@ -18,7 +18,7 @@ export const ROLLOUT_M = 0.3;
 export type RaceType = "drag" | "vmax" | "hill" | "efficiency";
 
 export interface DragResult {
-  /** Green light to leaving the stage beam, s. */
+  /** Green light to leaving the stage beam, s; negative = left before green (red light). */
   reactionS: number;
   sixtyFtS: number;
   /** Elapsed time from leaving the stage beam to the finish, s. */
@@ -28,7 +28,7 @@ export interface DragResult {
 }
 
 /**
- * Drag timing from samples (time since green, position, speed). Crossing times are interpolated linearly between
+ * Drag timing from samples (time since green, negative before it; position from the starting line). Crossing times are interpolated linearly between
  * frames, so 60 Hz frames still give hundredths.
  */
 export class DragTimer {
@@ -48,12 +48,13 @@ export class DragTimer {
     const cross = (x: number) => (p.m < x && posM >= x ? p.t + ((x - p.m) / (posM - p.m)) * (t - p.t) : null);
     this.start ??= cross(ROLLOUT_M);
     if (this.start === null) return null;
-    this.t60 ??= cross(ROLLOUT_M + SIXTY_FT_M);
+    // the 60-ft beam stands 60 ft from the starting line (NHRA), not 60 ft after the rollout
+    this.t60 ??= cross(SIXTY_FT_M);
     this.tTrap ??= cross(this.distM - TRAP_M);
     const fin = cross(this.distM);
     if (fin === null || this.t60 === null || this.tTrap === null) return null;
     this.result = {
-      reactionS: Math.max(0, this.start),
+      reactionS: this.start,
       sixtyFtS: this.t60 - this.start,
       etS: fin - this.start,
       trapKmh: (TRAP_M / Math.max(1e-3, fin - this.tTrap)) * 3.6,

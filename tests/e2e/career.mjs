@@ -1,12 +1,32 @@
 // Karriere (#42, v1), run from smoke.mjs: new career (beater, 3000 €, intro scene), a drag race with start lights to
 // the result (time, place, prize), the rival bet scene, repair and a tuning part with the money following each step.
-// No horizontal overflow at 390 and 360 px.
+// A red light (gas before green) disqualifies. The race runs in the Prüfzelle (390 px) and in the cockpit with the
+// Renn-Dash design (360 px). No horizontal overflow; the Sandbox's stored tank survives the career drives.
 import { join } from "node:path";
 
 const money = (page) => page.$eval(".career__money", (e) => Number(e.textContent.replace(/[^\d-]/g, "")));
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
-export async function careerChecks({ browser, base, outDir, failures, errors, label, viewport }) {
+/** Into the race App: ignition, starter, first gear; optionally the cockpit with a design. */
+async function stage(page, viewport, design) {
+  await page.waitForSelector(".rhud", { timeout: 30000 });
+  await page.waitForTimeout(500);
+  if (design) {
+    await page.selectOption(".screen--career select[data-control=layout]", "cockpit");
+    await page.selectOption(".screen--career select[data-control=ck-design]", design);
+  }
+  await page.mouse.click(viewport.width / 2, 5);
+  await page.keyboard.press("i");
+  await page.keyboard.down("a");
+  await page.waitForTimeout(1200);
+  await page.keyboard.up("a");
+  await page.evaluate(() => {
+    const d = window.__pruefzelle.drivetrain;
+    for (let i = 0; i < 8 && d.state.gear < 1; i++) d.shift(1);
+  });
+}
+
+export async function careerChecks({ browser, base, outDir, failures, errors, label, viewport, design }) {
   const page = await browser.newPage({ viewport });
   page.on("console", (m) => {
     if (m.type() === "error" && !/fonts\.(googleapis|gstatic)\.com/.test(`${m.text()} ${m.location()?.url ?? ""}`)) errors.push(`${label}: console.error (Karriere): ${m.text()}`);
@@ -16,7 +36,11 @@ export async function careerChecks({ browser, base, outDir, failures, errors, la
   const shot = (n) => page.screenshot({ path: join(outDir, `${label}-career-${n}.png`), fullPage: n !== "drive" });
   try {
     await page.goto(base + "#menu");
-    await page.evaluate(() => localStorage.removeItem("pruefzelle.career"));
+    const tank = '{"capacityL":55,"levelL":41,"vehicle":"car-vw-golf7-gti","kind":"car"}';
+    await page.evaluate((t) => {
+      localStorage.removeItem("pruefzelle.career");
+      localStorage.setItem("pruefzelle.tank", t);
+    }, tank);
     await page.click('a.door[data-mode="career"]');
     await page.click("[data-act=new]");
     // intro: five short lines, one at a time
@@ -38,20 +62,24 @@ export async function careerChecks({ browser, base, outDir, failures, errors, la
     });
     await page.goto(base + "#menu");
     await page.goto(base + "#career");
-    const m0 = await money(page);
+    // red light: on the gas during the ambers
+    let m0 = await money(page);
     await page.click("[data-act=races]");
     await page.click("[data-ev=drag1]");
-    await page.waitForSelector(".rhud", { timeout: 30000 });
-    await page.waitForTimeout(500);
-    await page.mouse.click(viewport.width / 2, 5);
-    await page.keyboard.press("i");
-    await page.keyboard.down("a");
-    await page.waitForTimeout(1200);
-    await page.keyboard.up("a");
-    await page.evaluate(() => {
-      const d = window.__pruefzelle.drivetrain;
-      for (let i = 0; i < 8 && d.state.gear < 1; i++) d.shift(1);
-    });
+    await stage(page, viewport, design);
+    await page.waitForFunction(() => document.querySelector(".rhud__tree i.on"), null, { timeout: 8000 });
+    await page.keyboard.down("w");
+    await page.waitForSelector(".result", { timeout: 15000 });
+    await page.keyboard.up("w");
+    if (!/Rotlicht/.test(await page.textContent(".result h2"))) fail("Gas vor Grün gibt kein Rotlicht");
+    await page.waitForTimeout(1000);
+    if ((await money(page)) !== m0 - 30) fail(`Rotlicht: Geld ${await money(page)} statt ${m0 - 30}`);
+    await page.click(".result [data-act=next]");
+
+    m0 = await money(page);
+    await page.click("[data-act=races]");
+    await page.click("[data-ev=drag1]");
+    await stage(page, viewport, design);
     await page.waitForFunction(() => document.querySelector(".rhud__tree i.g.on"), null, { timeout: 8000 });
     await page.keyboard.down("w");
     if ((await overflow(page)) > 0) fail("Rennen scrollt horizontal");
@@ -92,16 +120,20 @@ export async function careerChecks({ browser, base, outDir, failures, errors, la
     await page.waitForTimeout(1000);
     if ((await money(page)) !== m2 - cost) fail(`Reparatur: ${await money(page)} statt ${m2 - cost}`);
     if (!/in Ordnung/.test(await page.textContent("[data-fix=tyres]"))) fail("Reifen nach der Reparatur nicht in Ordnung");
+    const stagePrice = Number((await page.textContent("[data-stage='1']")).replace(/[^\d]/g, ""));
+    if (!(stagePrice > 0)) fail("Stage 1 ohne Preis");
     await page.click("[data-stage='1']");
     await page.waitForTimeout(1200);
-    if ((await money(page)) !== m2 - cost - 450) fail(`Stage 1: ${await money(page)} statt ${m2 - cost - 450}`);
+    if ((await money(page)) !== m2 - cost - stagePrice) fail(`Stage 1: ${await money(page)} statt ${m2 - cost - stagePrice}`);
     if (!(await page.isVisible(".dyno__row.is-after"))) fail("kein Prüfstandslauf nach dem Kauf");
     if ((await overflow(page)) > 0) fail("Werkstatt (Shop) scrollt horizontal");
     await shot("shop");
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("pruefzelle.career")).cars[0]);
+    if ((await page.evaluate(() => localStorage.getItem("pruefzelle.tank"))) !== tank) fail("Karriere-Fahrt hat den Sandbox-Tank überschrieben");
     if (saved.stage !== 1 || saved.cond.tyres !== 100) fail(`Spielstand: Stage ${saved.stage}, Reifen ${saved.cond.tyres}`);
-    console.log(`${label}: Karriere ok (Rennen ${prize.trim()}, Reifen ${cost} €)`);
+    console.log(`${label}${design ? ` (${design})` : ""}: Karriere ok (Rennen ${prize.trim()}, Reifen ${cost} €)`);
   } catch (e) {
+    await page.screenshot({ path: join(outDir, `${label}-career-fehler.png`), fullPage: true }).catch(() => {});
     fail(`Ausnahme: ${e?.message?.split("\n").slice(0, 3).join(" ") ?? e}`);
   } finally {
     await page.close();

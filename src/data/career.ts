@@ -3,7 +3,7 @@
 // gives a small side job instead of game over. Prices are rough German market values 2026 [S].
 import { displacementL, summarize } from "../core/index.ts";
 import { libraryConfig } from "./engine-library.ts";
-import type { TuningStage } from "./tuning.ts";
+import { applyTuningStage, type TuningStage } from "./tuning.ts";
 import { VEHICLE_LIBRARY, type LibraryCar } from "./vehicle-library.ts";
 
 export const CAREER_KEY = "pruefzelle.career";
@@ -34,13 +34,15 @@ export interface CareerState {
   active: string;
   /** Bet on the rival race, € (0 = none). */
   bet: number;
+  /** Side jobs done since the last race or delivery (the pay shrinks with each). */
+  sideJobs: number;
   best: { etS: number | null; vmaxKmh: number | null };
 }
 
 /** The beater (Arthur, #42): the late uncle's C1 with 214 000 km, tired engine, slipping clutch, old tyres. */
 export function newCareer(): CareerState {
   return {
-    v: 1, money: START_MONEY, chapter: 1, done: [], bet: 0, best: { etS: null, vmaxKmh: null }, active: "c1",
+    v: 1, money: START_MONEY, chapter: 1, done: [], bet: 0, sideJobs: 0, best: { etS: null, vmaxKmh: null }, active: "c1",
     cars: [{ uid: "c1", carId: BEATER_ID, km: 214_000, fuelL: 4, stage: 0, cond: { engine: 58, clutch: 35, tyres: 25, brakes: 45 } }],
   };
 }
@@ -55,7 +57,8 @@ export function parseCareer(raw: unknown): CareerState | null {
   const money = num(r.money, -1e7, 1e9);
   const chapter = num(r.chapter, 1, 5);
   const bet = num(r.bet ?? 0, 0, 1e6);
-  if (money === null || chapter === null || bet === null) return null;
+  const sideJobs = num(r.sideJobs ?? 0, 0, 1e6);
+  if (money === null || chapter === null || bet === null || sideJobs === null) return null;
   const cars: CareerCar[] = [];
   for (const c of r.cars as unknown[]) {
     if (!c || typeof c !== "object") return null;
@@ -77,7 +80,7 @@ export function parseCareer(raw: unknown): CareerState | null {
   if (!cars.length || !cars.some((c) => c.uid === r.active)) return null;
   const best = (r.best && typeof r.best === "object" ? r.best : {}) as Record<string, unknown>;
   return {
-    v: 1, money, chapter, bet, cars, active: r.active as string,
+    v: 1, money, chapter, bet, sideJobs: Math.floor(sideJobs), cars, active: r.active as string,
     done: (r.done as unknown[]).filter((d): d is string => typeof d === "string"),
     best: { etS: num(best.etS, 0, 999), vmaxKmh: num(best.vmaxKmh, 0, 999) },
   };
@@ -120,13 +123,17 @@ export function libOf(car: CareerCar): LibraryCar {
 
 const round5 = (x: number) => Math.round(x / 5) * 5;
 
-/** Share of the purse per place (1st … 6th). */
-export const PRIZE_SHARE = [1, 0.6, 0.4, 0.25, 0.15, 0.1];
+/** Share of the purse for the podium (1st … 3rd). */
+export const PRIZE_SHARE = [1, 0.5, 0.25];
 
-/** Prize for a place (1-based) in a field of n: last place still gets a little (forgiving), DNF nothing. */
-export function prizeFor(purse: number, place: number, finished = true): number {
-  if (!finished || place < 1) return 0;
-  return round5(purse * (PRIZE_SHARE[place - 1] ?? 0.1));
+/**
+ * Prize for a place (1-based) in a field of n: the podium shares the purse, the places behind it get the entry fee
+ * back (forgiving), the last place, a DNF and a red light get nothing. So driving around at the back never earns.
+ */
+export function prizeFor(purse: number, place: number, n: number, entry: number, finished = true): number {
+  if (!finished || place < 1 || place >= n) return 0;
+  const share = PRIZE_SHARE[place - 1];
+  return share === undefined ? Math.min(entry, round5(purse * 0.1)) : round5(purse * share);
 }
 
 /**
@@ -210,8 +217,22 @@ export function carValue(car: CareerCar, year = 2026): number {
   return Math.max(300, round5(v));
 }
 
-/** Tuning steps of the Werkbank as parts [S]: Stage 1 software, Stage 2 intake/exhaust, Stage 3 hardware. */
-export const STAGE_PRICE: Record<1 | 2 | 3, number> = { 1: 450, 2: 1600, 3: 4200 };
+/** Fitting labour per tuning step [S]: Stage 1 software flash, Stage 2 intake/exhaust, Stage 3 cam and pistons. */
+export const STAGE_LABOUR: Record<1 | 2 | 3, number> = { 1: 60, 2: 350, 3: 1200 };
+/** Parts per PS gained, € [S] (tuner price lists: ≈ 30–60 €/PS for software and bolt-ons). */
+export const EUR_PER_PS = 45;
+const PS_PER_KW = 1000 / 735.49875;
+
+/** Simulated peak power of an engine at a tuning stage, PS. */
+export function stagePs(engineId: string, stage: TuningStage): number {
+  return summarize(applyTuningStage(libraryConfig(engineId), stage).config).peakPowerKw * PS_PER_KW;
+}
+
+/** Price of a tuning step: labour plus what it gains over the step before, so price and effect match. */
+export function stagePrice(engineId: string, stage: 1 | 2 | 3): number {
+  const gain = Math.max(0, stagePs(engineId, stage) - stagePs(engineId, (stage - 1) as TuningStage));
+  return round5(STAGE_LABOUR[stage] + gain * EUR_PER_PS);
+}
 
 /** Nebenjob: below this the side job pays out (never game over). */
 export const BROKE_BELOW = 150;
@@ -219,6 +240,21 @@ export const SIDE_JOB_PAY = 120;
 
 export function sideJobAvailable(c: CareerState): boolean {
   return c.money < BROKE_BELOW;
+}
+
+/** Side job pay halves with each one in a row (120, 60, 30 … at least 15 €); a race or delivery resets it. */
+export function sideJobPay(c: CareerState): number {
+  return Math.max(15, round5(SIDE_JOB_PAY / 2 ** c.sideJobs));
+}
+
+/** Purse of an event: the rival duel pays once per chapter, rematches only for the bet and honour. */
+export function purseOf(c: CareerState, e: RaceEvent): number {
+  return e.rival && e.objective && c.done.includes(e.objective) ? 0 : e.purse;
+}
+
+/** A bet never exceeds the cash. */
+export function maxBet(c: CareerState, bet: number): number {
+  return Math.max(0, Math.min(bet, Math.floor(c.money)));
 }
 
 /** Fuel bill, € (price per litre from the settings). */
@@ -349,8 +385,8 @@ export interface RaceEvent {
 }
 
 export const EVENTS: RaceEvent[] = [
-  { id: "drag1", type: "drag", title: "Freitagabend-Viertelmeile", where: "Alter Flugplatz, Index-Klasse", purse: 400, entry: 30, objective: "drag1" },
-  { id: "vmax1", type: "vmax", title: "Vmax auf der Startbahn", where: "Alter Flugplatz, 3 km Gerade, Index-Klasse", purse: 300, entry: 30 },
+  { id: "drag1", type: "drag", title: "Freitagabend-Viertelmeile", where: "Alter Flugplatz, Index-Klasse", purse: 300, entry: 30, objective: "drag1" },
+  { id: "vmax1", type: "vmax", title: "Vmax auf der Startbahn", where: "Alter Flugplatz, 3 km Gerade, Index-Klasse", purse: 240, entry: 30 },
   {
     id: "rival1", type: "drag", title: "Duell gegen Dennis", where: "Alter Flugplatz, Viertelmeile, Vorgabe nach Index", purse: 250, entry: 0,
     rival: { name: "Dennis", carId: "car-vw-golf6-tdi", reactionS: 0.32, shiftShare: 0.95 }, objective: "rival1",

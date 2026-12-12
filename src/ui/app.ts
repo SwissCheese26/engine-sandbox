@@ -163,7 +163,7 @@ export class App {
   private iceSumS = 0;
 
   /** Career race mode (#42): called every vehicle frame; `hold` applies the service brake (staging, after the finish). */
-  race: { hold: boolean; onFrame(f: { dt: number; s: EngineState; brake: number }): void } | null = null;
+  race: { hold: boolean; onFrame(f: { dt: number; s: EngineState; brake: number; pedal: number }): void } | null = null;
 
   /** Career (#42): the vehicle on the chassis dyno (tank, route position, wear). */
   get drivetrain() {
@@ -853,7 +853,7 @@ export class App {
           // at the pump AdBlue is topped up too (the tank level jumps up)
           if (d.tank.levelL > this.lastTankL + 0.5) this.systems.adblue.refill();
           this.lastTankL = d.tank.levelL;
-          this.race?.onFrame({ dt, s, brake });
+          this.race?.onFrame({ dt, s, brake, pedal: this.inputs.pedal });
         } else {
           this.stepSystems(dt, false);
           s = sim.step(dt, this.inputs);

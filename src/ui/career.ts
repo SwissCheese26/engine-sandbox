@@ -1,28 +1,27 @@
 // Karriere (#42, v1): the garage hub (car in the middle, doors to Rennen, Werkstatt, Tankstelle, Jobs), chapter 1 of
 // the story as short dialogue scenes, and every money action as a drive: the App runs in race mode (App.race), the
 // timing and opponents come from src/data/career-race.ts, the economy from src/data/career.ts.
-import { summarize } from "../core/index.ts";
 import type { Terrain } from "../core/index.ts";
 import {
-  CHAPTER1, EVENTS, JOB1, PARTS, PART_LABEL, SCENES, STAGE_PRICE, STATION_M, STOP_WINDOW, WHO, activeCar, atStop, carValue, chapterGoals,
+  CHAPTER1, EVENTS, JOB1, PARTS, PART_LABEL, SCENES, STATION_M, STOP_WINDOW, WHO, activeCar, atStop, carValue, chapterGoals,
   eventOpen, fuelCost, jobPay, libOf, loadCareer, newCareer, openObjectives, partPrice, prizeFor, repairAllCost, repairCost, saveCareer,
-  sideJobAvailable, SIDE_JOB_PAY, wearAfterRun, type CareerState, type Part, type RaceEvent, type RunWear, type Scene,
+  maxBet, purseOf, sideJobAvailable, sideJobPay, stagePrice, stagePs, wearAfterRun, type CareerState, type Part, type RaceEvent, type RunWear, type Scene,
 } from "../data/career.ts";
 import {
-  DragTimer, QUARTER_M, VMAX_DIST_M, cachedBotRun, dragScore, indexOf, opponentEntries, opponentsFor, rank, vmaxScore,
+  DragTimer, QUARTER_M, ROLLOUT_M, VMAX_DIST_M, cachedBotRun, dragScore, indexOf, opponentEntries, opponentsFor, rank, vmaxScore,
   type DragResult, type FieldEntry,
 } from "../data/career-race.ts";
 import { libraryConfig } from "../data/engine-library.ts";
-import { applyTuningStage, STAGE_LABELS, type TuningStage } from "../data/tuning.ts";
+import { STAGE_LABELS, type TuningStage } from "../data/tuning.ts";
 import { mountApp, type App } from "./app.ts";
 import { fmt } from "./format.ts";
 import { setPendingSetup } from "./sandbox-setup.ts";
 import { getSettings } from "./settings.ts";
+import { sandboxSnapshot } from "./career-storage.ts";
 
 const eur = (v: number) => `${Math.round(v).toLocaleString("de-DE")} €`;
 const sec = (v: number) => `${fmt(v, 2)} s`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const PS_PER_KW = 1000 / 735.49875;
 
 type DriveKind = "drag" | "vmax" | "station" | "job";
 
@@ -33,6 +32,8 @@ interface DriveOutcome {
   drag?: DragResult;
   vmaxKmh?: number;
   aborted?: boolean;
+  /** Red light: left (or on the gas) this long before green, s (negative). */
+  redLightS?: number;
 }
 
 export class CareerScreen {
@@ -45,6 +46,8 @@ export class CareerScreen {
   private app: App | null = null;
   private shownMoney = 0;
   private moneyRaf = 0;
+  /** Counts the visits of the career screen: an async start checks it is still the same visit. */
+  private visit = 0;
 
   constructor() {
     const el = document.createElement("div");
@@ -71,6 +74,8 @@ export class CareerScreen {
   }
 
   leave() {
+    // a drive still waiting for its opponents must not start once the player has left
+    this.visit++;
     this.stopDrive();
     if (this.talk.open) this.talk.close();
   }
@@ -172,7 +177,7 @@ export class CareerScreen {
           <ul class="chapter__goals">${goals.map((g) => `<li class="${g.done ? "is-done" : ""}"><span>${g.done ? "✔" : "○"} ${g.label}</span><small>${g.progress}</small></li>`).join("")}</ul>
         </section>
         <div class="garage__foot">
-          ${sideJobAvailable(c) ? `<button type="button" class="btn" data-act="side">Nebenjob bei Gerd (+${eur(SIDE_JOB_PAY)})</button>` : ""}
+          ${sideJobAvailable(c) ? `<button type="button" class="btn" data-act="side">Nebenjob bei Gerd (+${eur(sideJobPay(c))})</button>` : ""}
           <button type="button" class="btn btn--small" data-act="reset">Neue Karriere</button>
         </div>
       </section>`, "hub");
@@ -181,8 +186,11 @@ export class CareerScreen {
     this.on("[data-act=station]", () => void this.drive("station"));
     this.on("[data-act=jobs]", () => this.jobs());
     this.on("[data-act=side]", () => {
-      this.pay(SIDE_JOB_PAY);
-      this.scene({ id: "side", lines: [["gerd", "Danke fürs Sortieren. Hier, für den Sprit."]] }, () => this.hub());
+      const first = c.sideJobs === 0;
+      this.pay(sideJobPay(c));
+      c.sideJobs++;
+      this.save();
+      this.scene({ id: "side", lines: [["gerd", first ? "Danke fürs Sortieren. Hier, für den Sprit." : "Schon wieder? Mehr als Kleingeld ist heute nicht drin. Fahr lieber einen Auftrag."]] }, () => this.hub());
     });
     this.on("[data-act=reset]", () => {
       if (confirm("Neue Karriere beginnen? Der jetzige Spielstand geht verloren.")) this.newCareer();
@@ -243,9 +251,10 @@ export class CareerScreen {
     }).join("");
     const stages = ([1, 2, 3] as const).map((s) => {
       const owned = car.stage >= s;
-      const can = !owned && car.stage === s - 1 && c.money >= STAGE_PRICE[s];
+      const price = stagePrice(lib.engineId, s);
+      const can = !owned && car.stage === s - 1 && c.money >= price;
       return `<li><span>${STAGE_LABELS[s]} <small>${s === 1 ? "Software" : s === 2 ? "Ansaugung, Abgas" : "Nocke, Verdichtung"}</small></span>
-        <button type="button" class="btn btn--small" data-stage="${s}" ${can ? "" : "disabled"}>${owned ? "eingebaut" : `Kaufen ${eur(STAGE_PRICE[s])}`}</button></li>`;
+        <button type="button" class="btn btn--small" data-stage="${s}" ${can ? "" : "disabled"}>${owned ? "eingebaut" : `Kaufen ${eur(price)}`}</button></li>`;
     }).join("");
     this.show(`${this.back()}<h2 class="career__h">Werkstatt</h2>
       <section class="plate shop"><h3>Reparatur</h3><ul class="shop__list">${parts}</ul>
@@ -263,11 +272,12 @@ export class CareerScreen {
     });
     this.on("[data-stage]", (b) => {
       const s = Number(b.dataset.stage) as 1 | 2 | 3;
-      if (c.money < STAGE_PRICE[s] || car.stage !== s - 1) return;
-      const before = summarize(applyTuningStage(libraryConfig(lib.engineId), car.stage).config).peakPowerKw * PS_PER_KW;
+      const price = stagePrice(lib.engineId, s);
+      if (c.money < price || car.stage !== s - 1) return;
+      const before = stagePs(lib.engineId, car.stage);
       car.stage = s as TuningStage;
-      const after = summarize(applyTuningStage(libraryConfig(lib.engineId), car.stage).config).peakPowerKw * PS_PER_KW;
-      this.pay(-STAGE_PRICE[s]);
+      const after = stagePs(lib.engineId, car.stage);
+      this.pay(-price);
       this.shop();
       this.dynoPull(before, after);
     });
@@ -281,7 +291,7 @@ export class CareerScreen {
     d.innerHTML = `<h3>Prüfstandslauf</h3>
       <p class="dyno__row"><span>vorher</span><i style="--w:${(before / max) * 100}%"></i><b class="num">${fmt(before)} PS</b></p>
       <p class="dyno__row is-after"><span>nachher</span><i style="--w:${(after / max) * 100}%"></i><b class="num">${fmt(after)} PS</b></p>
-      <p class="dyno__say"><b>Gerd:</b> ${after - before >= 3 ? `${fmt(after - before)} PS mehr. Das merkst du.` : "Kaum mehr Spitzenleistung. Ein Sauger lebt von Drehzahl und Luft, nicht von Software."}</p>`;
+      <p class="dyno__say"><b>Gerd:</b> ${after - before >= 3 ? `${fmt(after - before)} PS mehr. Das merkst du.` : "Kaum mehr Spitzenleistung, dafür hat es auch fast nichts gekostet. Ein Sauger lebt von Luft, nicht von Software."}</p>`;
   }
 
   // --- dialogue ----------------------------------------------------------------------------------------------
@@ -293,7 +303,8 @@ export class CareerScreen {
     const render = () => {
       const [who, text] = s.lines[i]!;
       const last = i === s.lines.length - 1;
-      const choices = last && s.choices ? s.choices.map((ch, k) => `<button type="button" class="btn" data-choice="${k}">${ch.label}</button>`).join("") : `<button type="button" class="btn btn--primary" data-next>Weiter</button>`;
+      const money = this.c?.money ?? 0;
+      const choices = last && s.choices ? s.choices.map((ch, k) => `<button type="button" class="btn" data-choice="${k}" ${(ch.bet ?? 0) > money ? "disabled" : ""}>${ch.label}</button>`).join("") : `<button type="button" class="btn btn--primary" data-next>Weiter</button>`;
       d.innerHTML = `<p class="talk__who talk__who--${who}" id="talk-who">${WHO[who]}</p><p class="talk__line">${esc(text)}</p><div class="talk__btns">${choices}</div>`;
       d.querySelector<HTMLElement>("button")?.focus();
       d.querySelector("[data-next]")?.addEventListener("click", () => {
@@ -308,7 +319,7 @@ export class CareerScreen {
         b.addEventListener("click", () => {
           const ch = s.choices![Number(b.dataset.choice)]!;
           if (this.c && ch.bet !== undefined) {
-            this.c.bet = ch.bet;
+            this.c.bet = maxBet(this.c, ch.bet);
             this.save();
           }
           s = { id: `${s.id}-reply`, lines: [["dennis", ch.reply]] };
@@ -336,16 +347,25 @@ export class CareerScreen {
   private stopDrive() {
     this.app?.dispose();
     this.app = null;
+    // after dispose: the App saves its trip and tank while it is taken down
+    this.restoreSandbox?.();
+    this.restoreSandbox = null;
+    removeEventListener("pagehide", this.onPageHide);
   }
 
+  private restoreSandbox: (() => void) | null = null;
+  /** Registered after the App's own pagehide handlers, so it runs after their saves. */
+  private onPageHide = () => this.restoreSandbox?.();
+
   /** Measures the opponents once (same core, cached), a car per tick so the page stays responsive. */
-  private async prepareField(e: RaceEvent) {
+  private async prepareField(e: RaceEvent, visit: number) {
     const car = activeCar(this.c!);
     const ids = e.rival ? [e.rival.carId] : opponentsFor(car.carId, e.id).map((o) => o.carId);
     const type = e.type === "vmax" ? "vmax" : "drag";
     for (const id of [car.carId, ...ids]) {
       this.show(`<p class="career__wait" role="status">Gegner werden vermessen …</p>`, "wait");
       await new Promise((r) => setTimeout(r, 20));
+      if (visit !== this.visit) return;
       indexOf(id, type);
     }
     if (e.rival) cachedBotRun(e.rival.carId, "drag", e.rival.shiftShare);
@@ -356,15 +376,19 @@ export class CareerScreen {
     const c = this.c!;
     const car = activeCar(c);
     const lib = libOf(car);
-    if (e) await this.prepareField(e);
+    const visit = this.visit;
+    if (e) await this.prepareField(e, visit);
+    if (visit !== this.visit) return;
     if (e?.entry) this.pay(-e.entry);
     const route: Terrain = kind === "job" ? JOB1.route : kind === "station" ? "flat" : "static";
     const host = document.createElement("div");
     host.className = "career__drive";
     this.show("", "drive");
     this.body.append(host);
+    this.restoreSandbox = sandboxSnapshot();
     setPendingSetup({ kind: "car", vehicleId: lib.id, engineId: lib.engineId, route });
     const app = mountApp(host);
+    addEventListener("pagehide", this.onPageHide);
     this.app = app;
     const d = app.drivetrain;
     d.tank.setLevel(car.fuelL);
@@ -384,7 +408,7 @@ export class CareerScreen {
     }
     const hud = document.createElement("div");
     hud.className = "rhud";
-    hud.innerHTML = `<span class="rhud__tree" aria-hidden="true"><i></i><i></i><i></i><i class="g"></i></span><b class="rhud__main num" data-h="main">–</b><span class="rhud__sub" data-h="sub" role="status"></span>`;
+    hud.innerHTML = `<span class="rhud__tree" aria-hidden="true"><i></i><i></i><i></i><i class="g"></i><i class="r"></i></span><b class="rhud__main num" data-h="main">–</b><span class="rhud__sub" data-h="sub" role="status"></span>`;
     app.addToHeader(hud);
     const lights = [...hud.querySelectorAll<HTMLElement>(".rhud__tree i")];
     const main = hud.querySelector<HTMLElement>("[data-h=main]")!;
@@ -395,6 +419,8 @@ export class CareerScreen {
     const w: RunWear = { km: 0, engineWear: 0, tyreWear: 0, clutchMJ: 0, brakeMJ: 0 };
     const mass = d.vehicle.massKg;
     let prevV = 0;
+    let prevPos = 0;
+    let pos0 = 0;
     let tree = -1;
     let t = 0;
     let vmax = 0;
@@ -405,11 +431,14 @@ export class CareerScreen {
     sub.textContent = race ? "Zündung, Starter, 1. Gang: dann geht die Ampel an." : kind === "station" ? "Fahr zur Tankstelle und halte an der Zapfsäule." : "Fahr zum Kunden und halte dort an.";
     app.race = {
       hold: race,
-      onFrame: ({ dt, s, brake }) => {
+      onFrame: ({ dt, s, brake, pedal }) => {
         if (done) return;
         const ds = d.state;
         const v = ds.speedKmh / 3.6;
         const pos = ds.positionM ?? 0;
+        // distance driven, also backwards (reverse gear, #126)
+        w.km += Math.abs(pos - prevPos) / 1000;
+        prevPos = pos;
         // brakes: kinetic energy taken out while braking; clutch: slip power T·ω·(1 − engagement) [S]
         if (brake > 0 && v < prevV) w.brakeMJ += (0.5 * mass * (prevV * prevV - v * v)) / 1e6;
         if (s.running && ds.gear !== 0 && ds.clutch < 0.98) w.clutchMJ += (Math.max(0, s.torqueNm) * ((s.rpm * Math.PI) / 30) * (1 - ds.clutch) * dt) / 1e6;
@@ -417,35 +446,46 @@ export class CareerScreen {
         w.engineWear = Math.max(w.engineWear, s.wear);
         w.tyreWear = Math.min(1, (ds.tyreWear ?? 0) + (ds.tyreDamage ?? 0));
         w.engineDead = s.destroyed;
-        w.km = pos / 1000;
         if (race) {
           if (tree < 0) {
-            if (s.running && ds.gear !== 0) tree = 0;
+            // staged: engine running, a forward gear, foot off the gas; then the tree comes down
+            if (s.running && ds.gear > 0 && pedal < 0.02) {
+              tree = 0;
+              pos0 = pos;
+              // the hold is released with the first amber: from here the driver's own feet count
+              app.race!.hold = false;
+            } else if (s.running && ds.gear > 0) sub.textContent = "Gas weg. Erst bei Grün!";
             return;
           }
           tree += dt;
-          // Sportsman tree: three ambers 0,5 s apart, then green (NHRA Rulebook, "Christmas tree")
-          lights.forEach((l, k) => l.classList.toggle("on", tree >= k * 0.5));
-          if (tree < 1.5) {
+          t = tree - 1.5;
+          const r = timer.feed(t, pos - pos0);
+          // Sportsman tree: three ambers 0,5 s apart, then green (NHRA Rulebook, "Christmas tree"); on the gas or
+          // rolling before green is a red light: disqualified (NHRA: leaving before green = red light)
+          if (t < 0 && (pedal > 0.05 || pos - pos0 > ROLLOUT_M)) {
+            lights.at(-1)!.classList.add("on");
+            redLight(t);
+            return;
+          }
+          lights.slice(0, 4).forEach((l, k) => l.classList.toggle("on", tree >= k * 0.5));
+          if (t < 0) {
             sub.textContent = "Achtung …";
             return;
           }
-          app.race!.hold = false;
-          t = tree - 1.5;
           vmax = Math.max(vmax, ds.speedKmh);
-          const r = timer.feed(t, pos);
+          const run = pos - pos0;
           main.textContent = kind === "drag" ? sec(t) : `${fmt(ds.speedKmh)} km/h`;
-          sub.textContent = kind === "drag" ? `${fmt(Math.max(0, QUARTER_M - pos))} m bis zum Ziel` : `Spitze ${fmt(vmax)} km/h · ${fmt(Math.max(0, VMAX_DIST_M - pos))} m`;
+          sub.textContent = kind === "drag" ? `${fmt(Math.max(0, QUARTER_M - run))} m bis zum Ziel` : `Spitze ${fmt(vmax)} km/h · ${fmt(Math.max(0, VMAX_DIST_M - run))} m`;
           if (kind === "drag" && r) end({ drag: r });
-          else if (kind === "vmax" && pos >= VMAX_DIST_M) end({ vmaxKmh: vmax });
+          else if (kind === "vmax" && run >= VMAX_DIST_M) end({ vmaxKmh: vmax });
           else if (t > 150) end({}, true);
           return;
         }
         if (moving < 0 && pos > 0.3) moving = 0;
         if (moving >= 0) moving += dt;
         t = Math.max(0, moving);
-        // overshot the stop: once around the block, the stop comes again further down the road
-        if (pos > target + STOP_WINDOW.m) {
+        // overshot the stop: back up with the reverse gear, or far past it once around the block
+        if (pos > target + 300) {
           target += kind === "job" ? 600 : STATION_M;
           sub.textContent = "Vorbei. Einmal um den Block, gleich nochmal.";
         }
@@ -455,6 +495,14 @@ export class CareerScreen {
         else if (kind === "job") sub.textContent = `${fmt(Math.max(0, left))} m bis zum Kunden · ${fmt(Math.max(0, fuel0 - d.tank.levelL), 2)} l`;
         if (atStop(pos, ds.speedKmh, target)) end({});
       },
+    };
+    const redLight = (early: number) => {
+      done = true;
+      app.race!.hold = true;
+      main.textContent = "ROT";
+      main.classList.add("is-red");
+      sub.textContent = `Rotlicht: ${fmt(-early, 2)} s zu früh. Disqualifiziert.`;
+      setTimeout(() => finish(false, { redLightS: early }), 1800);
     };
     const end = (o: Partial<DriveOutcome>, dnf = false) => {
       done = true;
@@ -548,6 +596,7 @@ export class CareerScreen {
 
   private jobResult(o: DriveOutcome, wearCost: number) {
     const pay = jobPay(JOB1.pay, o.timeS, JOB1.limitS, o.fuelUsedL, JOB1.budgetL);
+    this.c!.sideJobs = 0;
     this.pay(pay);
     this.show(`
       <section class="plate result">
@@ -567,7 +616,8 @@ export class CareerScreen {
     const c = this.c!;
     const car = activeCar(c);
     const type = e.type;
-    const finished = !o.aborted && (type === "drag" ? !!o.drag : o.vmaxKmh !== undefined);
+    const red = o.redLightS !== undefined;
+    const finished = !o.aborted && !red && (type === "drag" ? !!o.drag : o.vmaxKmh !== undefined);
     const me: FieldEntry = {
       name: "Du", carName: libOf(car).name, player: true, drag: o.drag, vmaxKmh: o.vmaxKmh,
       score: !finished ? (type === "drag" ? 99 : 0) : type === "drag" ? dragScore(o.drag!, indexOf(car.carId, "drag")) : vmaxScore(o.vmaxKmh!, indexOf(car.carId, "vmax")),
@@ -580,24 +630,28 @@ export class CareerScreen {
     } else field = [me, ...opponentEntries(car.carId, e.id, type)];
     const sorted = rank(field, type);
     const place = sorted.indexOf(me) + 1;
-    let prize = e.rival ? (place === 1 && finished ? e.purse : 0) : prizeFor(e.purse, place, finished);
+    const purse = purseOf(c, e);
+    let prize = e.rival ? (place === 1 && finished ? purse : 0) : prizeFor(purse, place, field.length, e.entry, finished);
     let bet = 0;
     if (e.rival && c.bet) {
-      bet = place === 1 && finished ? c.bet : -c.bet;
+      const stake = maxBet(c, c.bet);
+      bet = place === 1 && finished ? stake : -stake;
       c.bet = 0;
     }
+    c.sideJobs = 0;
     prize += bet;
     if (o.drag && finished) c.best.etS = Math.min(c.best.etS ?? 999, o.drag.etS);
     if (o.vmaxKmh && finished) c.best.vmaxKmh = Math.max(c.best.vmaxKmh ?? 0, o.vmaxKmh);
     this.pay(prize);
     const handicap = e.rival ? indexOf(e.rival.carId, "drag") - indexOf(car.carId, "drag") : 0;
     const row = (f: FieldEntry, k: number) => `<tr class="${f.player ? "is-me" : ""}"><td>${k + 1}.</td><td>${esc(f.name)}<small>${esc(f.carName)}</small></td>${
-      type === "drag" ? `<td class="num">${f.drag ? sec(f.drag.reactionS) : "–"}</td><td class="num">${f.drag ? sec(f.drag.etS) : "DNF"}</td><td class="num">${f.score < 90 ? `${f.score >= 0 ? "+" : "−"}${fmt(Math.abs(f.score), 2)}` : "–"}</td>`
+      type === "drag" ? `<td class="num">${f.player && red ? `<b class="is-red">${sec(o.redLightS!)}</b>` : f.drag ? sec(f.drag.reactionS) : "–"}</td><td class="num">${f.player && red ? "DQ" : f.drag ? sec(f.drag.etS) : "DNF"}</td><td class="num">${f.score < 90 ? `${f.score >= 0 ? "+" : "−"}${fmt(Math.abs(f.score), 2)}` : "–"}</td>`
         : `<td class="num">${f.vmaxKmh ? `${fmt(f.vmaxKmh)} km/h` : "DNF"}</td><td class="num">${fmt(f.score * 100, 1)} %</td>`}</tr>`;
     const head = type === "drag" ? "<th>Platz</th><th>Fahrer</th><th>RT</th><th>ET</th><th>Index</th>" : "<th>Platz</th><th>Fahrer</th><th>Vmax</th><th>Index</th>";
     this.show(`
       <section class="plate result">
-        <h2>${e.title}: ${finished ? `Platz ${place} von ${field.length}` : "nicht im Ziel"}</h2>
+        <h2>${e.title}: ${finished ? `Platz ${place} von ${field.length}` : red ? "Rotlicht, disqualifiziert" : "nicht im Ziel"}</h2>
+        ${red ? `<p class="result__red" role="alert">Du warst ${fmt(-o.redLightS!, 2)} s vor Grün auf dem Gas oder unterwegs. Erst bei Grün losfahren.</p>` : ""}
         ${o.drag ? `<dl class="result__dl num">
           <div><dt>Reaktion</dt><dd>${sec(o.drag.reactionS)}</dd></div><div><dt>60 ft</dt><dd>${sec(o.drag.sixtyFtS)}</dd></div>
           <div><dt>ET</dt><dd>${sec(o.drag.etS)}</dd></div><div><dt>Trap</dt><dd>${fmt(o.drag.trapKmh, 1)} km/h</dd></div></dl>` : ""}

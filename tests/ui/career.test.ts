@@ -1,7 +1,7 @@
 // Karriere (#42, v1): economy, storage validation, opponents and race timing.
 import { expect, test } from "bun:test";
 import {
-  BEATER_ID, CAREER_KEY, START_MONEY, activeCar, atStop, carValue, fuelCost, jobPay, libOf, loadCareer, newCareer, openObjectives,
+  BEATER_ID, CAREER_KEY, EVENTS, START_MONEY, activeCar, maxBet, purseOf, sideJobPay, stagePrice, stagePs, atStop, carValue, fuelCost, jobPay, libOf, loadCareer, newCareer, openObjectives,
   parseCareer, partPrice, prizeFor, repairAllCost, repairCost, saveCareer, sideJobAvailable, wearAfterRun,
 } from "../../src/data/career.ts";
 import { DragTimer, QUARTER_M, SIXTY_FT_M, ROLLOUT_M, TRAP_M, botRun, dragScore, opponentEntries, opponentsFor, rank, vmaxScore } from "../../src/data/career-race.ts";
@@ -18,12 +18,63 @@ test("new career: the beater, little money, chapter 1 starts at the pump", () =>
   expect(openObjectives(c).map((o) => o.id)).toEqual(["tank1"]);
 });
 
-test("prizes by place, last place still paid, DNF nothing", () => {
-  expect(prizeFor(400, 1)).toBe(400);
-  expect(prizeFor(400, 2)).toBe(240);
-  expect(prizeFor(400, 5)).toBe(60);
-  expect(prizeFor(400, 9)).toBe(40);
-  expect(prizeFor(400, 1, false)).toBe(0);
+test("prizes: podium shares the purse, behind it at most the entry back, last place and DNF nothing", () => {
+  expect(prizeFor(300, 1, 5, 30)).toBe(300);
+  expect(prizeFor(300, 2, 5, 30)).toBe(150);
+  expect(prizeFor(300, 3, 5, 30)).toBe(75);
+  expect(prizeFor(300, 4, 5, 30)).toBe(30);
+  expect(prizeFor(300, 5, 5, 30)).toBe(0);
+  expect(prizeFor(300, 1, 5, 30, false)).toBe(0);
+  for (let p = 4; p <= 6; p++) expect(prizeFor(300, p, 6, 30)).toBeLessThanOrEqual(30);
+});
+
+test("no endless money: the duel pays once, bets never exceed the cash, side jobs shrink", () => {
+  const c = newCareer();
+  const duel = EVENTS.find((e) => e.rival)!;
+  expect(purseOf(c, duel)).toBe(duel.purse);
+  c.done.push(duel.objective!);
+  expect(purseOf(c, duel)).toBe(0);
+  c.money = 120;
+  expect(maxBet(c, 500)).toBe(120);
+  c.money = 20;
+  let sum = 0;
+  for (let i = 0; i < 20; i++, c.sideJobs++) sum += sideJobPay(c);
+  expect(sideJobPay({ ...c, sideJobs: 0 })).toBe(120);
+  expect(sideJobPay({ ...c, sideJobs: 1 })).toBe(60);
+  // 20 side jobs in a row: less than one podium
+  expect(sum).toBeLessThan(600);
+});
+
+test("tuning price matches the effect: a step that gains nothing is cheap", () => {
+  const c1 = libraryCar(BEATER_ID);
+  const gain1 = stagePs(c1.engineId, 1) - stagePs(c1.engineId, 0);
+  expect(gain1).toBeLessThan(3);
+  expect(stagePrice(c1.engineId, 1)).toBeLessThanOrEqual(100);
+  expect(stagePs(c1.engineId, 2)).toBeGreaterThan(stagePs(c1.engineId, 1) + 3);
+  expect(stagePrice(c1.engineId, 2)).toBeGreaterThan(stagePrice(c1.engineId, 1));
+  // a turbo diesel gains much more from software, and pays for it
+  const tdi = libraryCar("car-vw-golf6-tdi");
+  expect(stagePrice(tdi.engineId, 1)).toBeGreaterThan(stagePrice(c1.engineId, 1) * 5);
+});
+
+test("grinding the Friday quarter mile with the beater is not strongly positive", () => {
+  const c1 = libraryCar(BEATER_ID);
+  const e = EVENTS.find((x) => x.id === "drag1")!;
+  const run = botRun(c1.setup, c1.engineId, { distM: QUARTER_M });
+  const field = opponentEntries(BEATER_ID, e.id, "drag");
+  const net = (humanRt: number) => {
+    const drag = { ...run.drag!, reactionS: run.drag!.reactionS + humanRt };
+    const me = { name: "Du", carName: "", score: dragScore(drag, run.drag!.etS), player: true };
+    const all = rank([me, ...field], "drag");
+    const place = all.indexOf(me) + 1;
+    // fuel for the run and the way there (≈ 0,15 l at 1,75 €/l) and the wear of a launch (> 0)
+    return prizeFor(e.purse, place, all.length, e.entry) - e.entry - fuelCost(0.15, 1.75) - 1;
+  };
+  // a typical human reaction (0,35 s) with a perfect shift: no profit; a great one (0,2 s) earns, but less than the purse
+  expect(net(0.35)).toBeLessThanOrEqual(0);
+  expect(net(0.2)).toBeLessThan(e.purse);
+  // a red light or a DNF costs the entry
+  expect(prizeFor(e.purse, 1, 5, e.entry, false) - e.entry).toBeLessThan(0);
 });
 
 test("repair costs follow the wear, full price at 0 %", () => {
@@ -109,9 +160,20 @@ test("drag timer: reaction, 60 ft, ET and trap from a constant acceleration", ()
   const at = (x: number) => Math.sqrt((2 * x) / a);
   const r = t.result!;
   expect(r.reactionS).toBeCloseTo(delay + at(ROLLOUT_M), 2);
-  expect(r.sixtyFtS).toBeCloseTo(at(ROLLOUT_M + SIXTY_FT_M) - at(ROLLOUT_M), 2);
+  // 60 ft from the starting line, timed from the stage beam
+  expect(r.sixtyFtS).toBeCloseTo(at(SIXTY_FT_M) - at(ROLLOUT_M), 2);
   expect(r.etS).toBeCloseTo(at(QUARTER_M) - at(ROLLOUT_M), 2);
   expect(r.trapKmh).toBeCloseTo((TRAP_M / (at(QUARTER_M) - at(QUARTER_M - TRAP_M))) * 3.6, 0);
+});
+
+test("leaving before green gives a negative reaction time (red light)", () => {
+  const t = new DragTimer();
+  // rolls from 0,2 s before green at 2 m/s², timed from the tree (negative times before green)
+  for (let i = -90; i <= 60 * 40; i++) {
+    const tt = i / 60;
+    if (t.feed(tt, tt > -0.8 ? 0.5 * 2 * (tt + 0.8) ** 2 : 0)) break;
+  }
+  expect(t.result!.reactionS).toBeLessThan(0);
 });
 
 test("scores and ranking: drag lower wins, Vmax higher wins", () => {
