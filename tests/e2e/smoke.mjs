@@ -31,6 +31,7 @@ import { newInstanceChecks } from "./new-instance.mjs";
 import { scrollStableChecks } from "./scroll-stable.mjs";
 import { hybridGearChecks } from "./hybrid-gears.mjs";
 import { photoDesignChecks } from "./photo-design.mjs";
+import { careerChecks } from "./career.mjs";
 import { tabletChecks } from "./tablet.mjs";
 
 const require = createRequire(import.meta.url);
@@ -1187,6 +1188,8 @@ try {
   if (!skipped) await scrollStableChecks({ browser, base, failures, errors });
   // #158: own design from a photo at 390 px (tests/e2e/photo-design.mjs)
   if (!skipped) await photoDesignChecks({ browser, base, outDir, failures, errors });
+  // Karriere (#42): beater, drag race to the result, bet, repair and tuning at 390 and 360 px (tests/e2e/career.mjs)
+  for (const [label, viewport, design] of [["mobile", { width: 390, height: 844 }], ["small", { width: 360, height: 740 }, "race"]]) if (!skipped) await careerChecks({ browser, base, outDir, failures, errors, label, viewport, design });
   // #193: tablets in portrait and landscape get the touch control bar (tests/e2e/tablet.mjs)
   if (!skipped) await tabletChecks({ browser, base, outDir, failures, errors });
 } catch (e) {

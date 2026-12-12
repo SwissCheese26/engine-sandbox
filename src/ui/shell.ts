@@ -3,6 +3,7 @@
 // keys ignored, sound muted), so "Weiter wie zuletzt" resumes it as it was. A new wizard choice mounts a new App (#156).
 import { App, mountApp } from "./app.ts";
 import { EngineBuilderScreen } from "./engine-builder.ts";
+import { CareerScreen } from "./career.ts";
 import { MainMenu } from "./menu.ts";
 import { hasPendingSetup } from "./sandbox-setup.ts";
 import { TITLES, hrefOf, isTypingTarget, parseRoute, type Route } from "./router.ts";
@@ -12,6 +13,7 @@ export class Shell {
   private menu = new MainMenu();
   private settings = new SettingsScreen();
   private builder = new EngineBuilderScreen();
+  private career = new CareerScreen();
   private sandboxRoot: HTMLElement;
   private screens: Record<Route, HTMLElement>;
   private app: App | null = null;
@@ -33,8 +35,9 @@ export class Shell {
       settings: wrap("settings", this.settings.el),
       sandbox: wrap("sandbox", this.sandboxRoot),
       builder: wrap("builder", this.builder.el),
+      career: wrap("career", this.career.el),
     };
-    root.replaceChildren(this.screens.menu, this.screens.settings, this.screens.sandbox, this.screens.builder);
+    root.replaceChildren(this.screens.menu, this.screens.settings, this.screens.sandbox, this.screens.builder, this.screens.career);
     // one guided start for menu and Engine Builder (#72): outside the screens, so it opens from either
     root.append(this.menu.picker.el);
     this.builder.onDrive = (engineId) => this.menu.picker.open({ engineId });
@@ -68,6 +71,7 @@ export class Shell {
     if (from === "sandbox") this.app?.pause();
     if (from === "settings") this.settings.leave();
     if (from === "builder") this.builder.leave();
+    if (from === "career") this.career.leave();
     for (const r of Object.keys(this.screens) as Route[]) this.screens[r].hidden = r !== route;
     document.title = TITLES[route];
     document.documentElement.dataset.screen = route;
@@ -83,6 +87,7 @@ export class Shell {
     }
     if (route === "settings") this.settings.sync();
     if (route === "builder") this.builder.enter();
+    if (route === "career") this.career.enter();
     if (!moveFocus) return;
     window.scrollTo(0, 0);
     if (route === "menu") {
@@ -93,6 +98,8 @@ export class Shell {
       this.settings.heading.focus();
     } else if (route === "builder") {
       this.builder.focusTarget().focus();
+    } else if (route === "career") {
+      this.career.heading.focus();
     } else {
       this.sandboxRoot.querySelector<HTMLElement>(".cell__title")?.setAttribute("tabindex", "-1");
       this.sandboxRoot.querySelector<HTMLElement>(".cell__title")?.focus();
@@ -107,6 +114,7 @@ export class Shell {
     this.abort.abort();
     this.app?.dispose();
     this.app = null;
+    this.career.leave();
     this.root.replaceChildren();
   }
 }
