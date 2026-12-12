@@ -21,10 +21,11 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-12",
-    title: "Rückwärtsgang für alle Fahrzeuge",
+    title: "Rückwärtsgang für alle Fahrzeuge, aufgeräumte Bedienleiste auf dem Tablet",
     items: [
       { kind: "neu", text: "Rückwärtsgang für Autos, Lkw, Busse, E-Autos und Hybride (Motorräder haben keinen). Einlegen nur im Stand: Taste R, Knopf R neben den Schaltknöpfen, beim Schaltgetriebe auch ▼ unter N, beim E-Auto und Hybrid der Wähler P R N D. Die Ganganzeige zeigt R, eine weiße R-Leuchte brennt, der Tacho zeigt das Tempo ohne Minus. E-Auto, Hybrid und Automatik fahren rückwärts höchstens 25 km/h, das Schaltgetriebe bis zum Begrenzer im R-Gang. In N rollt das Auto am Berg auch zurück. Rückwärts gefahrene Strecke zählt im Kilometerzähler und im Trip, aber nicht für 0–100 und Vmax.", refs: [126, 190] },
       { kind: "behoben", text: "Beim DSG würgt Runterschalten nach N im Stand den Motor nicht mehr ab.", refs: [126, 190] },
+      { kind: "behoben", text: "Auf dem Tablet ist die Bedienleiste aufgeräumt: Zündung, Starter, Schaltknöpfe, Bremse und Gas stehen in einer Reihe an denselben Stellen wie am Handy, Prüfstand und Ton öffnest du mit „Prüfstand und Ton“. Nichts liegt mehr übereinander, und alle Knöpfe sind groß genug für den Finger.", refs: [193, 194] },
     ],
   },
   {
