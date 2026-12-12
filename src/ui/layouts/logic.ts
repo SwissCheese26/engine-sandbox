@@ -186,6 +186,8 @@ export interface LampInput {
   fuelReserve?: boolean;
   /** Parking brake applied (issue #91, chassis dyno); undefined = engine dyno: the lamp stays dark. */
   parkingBrake?: boolean;
+  /** Reverse gear engaged (issue #126). */
+  reverse?: boolean;
   /** Gearbox oil (issue #53, chassis dyno); undefined = engine dyno: the lamp stays dark. */
   gearbox?: { hot: boolean; protect: boolean; failed: boolean };
   /** Tyres (issue #144, chassis dyno): overheating, vibration stage, failed; undefined = engine dyno. */
@@ -222,6 +224,8 @@ export interface LampSet {
   adblue: Lamp;
   /** Catalyst heating after a cold start (green status lamp, #135): on while EngineState.coldStart is "cat-heating". */
   cat: Lamp;
+  /** Reverse gear engaged (white "R", issue #126), on the chassis dyno only. */
+  reverse: Lamp;
 }
 
 /** Bulb check after ignition on, s (typical cluster: 2 … 4 s). */
@@ -247,10 +251,10 @@ export function glowTimeS(coolantC: number): number {
  * - brake air pressure (red, #83) below the warning pressure; AdBlue (amber) at the reserve, blinking when empty.
  */
 export function clusterLamps(x: LampInput): LampSet {
-  const off: LampSet = { abs: "off", esp: "off", espOff: "off", ice: "off", oil: "off", battery: "off", engine: "off", coolant: "off", glow: "off", fuel: "off", park: "off", gearbox: "off", tyre: "off", air: "off", adblue: "off", cat: "off" };
+  const off: LampSet = { abs: "off", esp: "off", espOff: "off", ice: "off", oil: "off", battery: "off", engine: "off", coolant: "off", glow: "off", fuel: "off", park: "off", gearbox: "off", tyre: "off", air: "off", adblue: "off", cat: "off", reverse: "off" };
   if (!x.ignition) return off;
   if (x.sinceIgnitionS < BULB_CHECK_S && !x.running) {
-    return { abs: "on", esp: "on", espOff: "off", ice: x.ice ? "on" : "off", oil: "on", battery: "on", engine: "on", coolant: "on", glow: x.diesel ? "on" : "off", fuel: x.fuelReserve === undefined ? "off" : "on", park: x.parkingBrake === undefined ? "off" : "on", gearbox: x.gearbox === undefined ? "off" : "on", tyre: x.tyre === undefined ? "off" : "on", air: x.airLow === undefined ? "off" : "on", adblue: x.adblue === undefined ? "off" : "on", cat: "off" };
+    return { abs: "on", esp: "on", espOff: "off", ice: x.ice ? "on" : "off", oil: "on", battery: "on", engine: "on", coolant: "on", glow: x.diesel ? "on" : "off", fuel: x.fuelReserve === undefined ? "off" : "on", park: x.parkingBrake === undefined ? "off" : "on", gearbox: x.gearbox === undefined ? "off" : "on", tyre: x.tyre === undefined ? "off" : "on", air: x.airLow === undefined ? "off" : "on", adblue: x.adblue === undefined ? "off" : "on", cat: "off", reverse: "off" };
   }
   const l = { ...off };
   l.battery = x.running ? "off" : "on";
@@ -271,6 +275,7 @@ export function clusterLamps(x: LampInput): LampSet {
   l.air = x.airLow ? "on" : "off";
   if (x.adblue) l.adblue = x.adblue.empty ? "blink" : x.adblue.reserve ? "on" : "off";
   l.cat = x.running && x.catHeating ? "on" : "off";
+  l.reverse = x.reverse ? "on" : "off";
   return l;
 }
 

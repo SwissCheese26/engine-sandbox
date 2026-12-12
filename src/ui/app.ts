@@ -471,6 +471,11 @@ export class App {
       this.announce(`Fahrstufe ${this.shiftPad.selector}.`);
       return true;
     };
+    this.gearbox.onReverseKey = () => {
+      if (!this.shiftPad.toggleReverse()) return false;
+      this.announce(`Fahrstufe ${this.shiftPad.selector}.`);
+      return true;
+    };
     this.console.setPedalSide(getSettings().pedalSide);
 
     this.header = top;
@@ -772,7 +777,7 @@ export class App {
     return this.systems.step(dt, {
       ignition: this.inputs.ignition, running: e.running, starter: e.starterEngaged, rpm: e.rpm, fuelFlowLh: e.fuelFlowLh, egtC: e.egtC,
       scr: this.cfg.fuel === "diesel" && !!this.cfg.exhaust.scr, vehicle, kind: d.kind, brake: this.console.brakeHeld ? 1 : 0,
-      speedMs: e.vehicleSpeedMs ?? 0, massKg: d.vehicle.massKg, finalDrive: d.state.finalDrive, wheelRadiusM: d.vehicle.wheelRadiusM,
+      speedMs: Math.abs(e.vehicleSpeedMs ?? 0), massKg: d.vehicle.massKg, finalDrive: d.state.finalDrive, wheelRadiusM: d.vehicle.wheelRadiusM,
     });
   }
 

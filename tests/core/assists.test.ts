@@ -60,7 +60,7 @@ describe("environment (issue #23)", () => {
     expect(g0).toBeCloseTo(0.9 * tyreGrip("standard", "wet", 20), 3);
   });
 
-  test("gradient: 10 % uphill measurably slower, downhill faster; the car rolls downhill, not backwards uphill", () => {
+  test("gradient: 10 % uphill measurably slower, downhill faster; with the clutch open the car rolls downhill, also backwards (#126)", () => {
     const run = (gradePct: number) => {
       const r = assistRig(TDI, { env: { gradePct } });
       let v = 0;
@@ -81,7 +81,7 @@ describe("environment (issue #23)", () => {
     expect(up.v).toBeLessThan(flat.v - 10);
     expect(down.v).toBeGreaterThan(flat.v + 10);
     expect(flat.roll).toBe(0);
-    expect(up.roll).toBe(0);
+    expect(up.roll).toBeLessThan(-3); // 1st in, clutch open, Auto-Hold off: rolls back (#126)
     expect(down.roll).toBeGreaterThan(3);
   });
 

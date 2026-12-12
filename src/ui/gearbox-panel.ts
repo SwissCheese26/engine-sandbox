@@ -10,13 +10,13 @@
 // Every own change is stored for the loaded vehicle only (vehicle-custom.ts).
 import { rangeText } from "./layouts/ev-logic.ts";
 import { TripPanel } from "./trip-panel.ts";
-import { Drivetrain, FuelTank, GEARBOXES, VEHICLES, SPEED_LIMIT_RANGE, isAutomaticType, isCommercialKind } from "../core/index.ts";
+import { Drivetrain, FuelTank, GEARBOXES, REVERSE_ENGAGE_KMH, VEHICLES, SPEED_LIMIT_RANGE, isAutomaticType, isCommercialKind } from "../core/index.ts";
 import type { DrivetrainState, EngineConfig, EngineSummary, GearboxType } from "../core/index.ts";
 import { OIL_COOLER_LABEL, TANK_KEY, currentOilCooler, oilCoolerChoices, setOilCooler, type OilCooler } from "./vehicle-custom.ts";
 import { EnvironmentPanel, WarningLamps } from "./environment-panel.ts";
 import { VehiclePanel } from "./vehicle-panel.ts";
 import { GearPlate } from "./gear-plate.ts";
-import { CruisePanel } from "./cruise-panel.ts";
+import { CruisePanel, isTypingTarget } from "./cruise-panel.ts";
 import { prefs } from "./settings.ts";
 import { toUnit } from "./units.ts";
 import { gearboxOilNote, tyreNote } from "./toasts.ts";
@@ -346,9 +346,18 @@ export class GearboxPanel {
   /** Set by the app: Q / E for something other than the gearbox (P N D of an electric car); true = handled. */
   onShiftKey: (dir: 1 | -1) => boolean = () => false;
 
-  /** Q / E shift keys. Returns true when handled. */
+  /** Set by the app: R for the drive selector of an electric car (#126); true = handled. */
+  onReverseKey: () => boolean = () => false;
+
+  /** Q / E shift keys, R reverse at standstill (#126; rolling, R stays the cruise "resume"). Returns true when handled. */
   handleKey(e: KeyboardEvent, down: boolean): boolean {
     if (this.el.hidden || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const d = this.drivetrain;
+    // cruise control on (active / overridden): R stays its "resume" key
+    if (e.key.toLowerCase() === "r" && d.canReverse && d.state.speedKmh < REVERSE_ENGAGE_KMH && d.cruise.state.mode === "off" && !isTypingTarget(e.target as HTMLInputElement | null)) {
+      if (down && !e.repeat && !this.onReverseKey()) d.setReverse(!d.state.reverse);
+      return true;
+    }
     // the cruise keys have the full typing guard of controls.ts (number fields, selects), review PR #46
     if (this.cruise.handleKey(e, down)) return true;
     const tag = (e.target as HTMLElement | null)?.tagName;

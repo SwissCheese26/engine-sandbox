@@ -45,6 +45,7 @@ export { drivingResistanceN, powerVmaxKmh, tractionCurves } from "./traction.ts"
 export type { TractionEnv, TractionGear, TractionPoint, TractionResult, TractionSetup, TractionVerdict } from "./traction.ts";
 // commercial vehicles (issue #31)
 export { BUS_AUTOMATIC, TRUCK_AMT, isCommercialKind, isMotorcycleKind } from "./drivetrain.ts";
+export { REVERSE_ENGAGE_KMH, REVERSE_LIMIT_KMH, reverseRatio } from "./drivetrain.ts";
 export { engineBrakeTorqueNm } from "./engine-brake.ts";
 export type { EngineBrakeConfig } from "./types.ts";
 export {

@@ -4,10 +4,15 @@ Alle sichtbaren Änderungen an der Prüfzelle, neueste zuerst. Aufbau nach [Keep
 
 _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `bun scripts/changelog.ts` ausführen._
 
-## 2026-12-12 – Aufgeräumte Bedienleiste auf dem Tablet
+## 2026-12-12 – Rückwärtsgang für alle Fahrzeuge, aufgeräumte Bedienleiste auf dem Tablet
+
+### Neu
+
+- Rückwärtsgang für Autos, Lkw, Busse, E-Autos und Hybride (Motorräder haben keinen). Einlegen nur im Stand: Taste R, Knopf R neben den Schaltknöpfen, beim Schaltgetriebe auch ▼ unter N, beim E-Auto und Hybrid der Wähler P R N D. Die Ganganzeige zeigt R, eine weiße R-Leuchte brennt, der Tacho zeigt das Tempo ohne Minus. E-Auto, Hybrid und Automatik fahren rückwärts höchstens 25 km/h, das Schaltgetriebe bis zum Begrenzer im R-Gang. In N rollt das Auto am Berg auch zurück. Rückwärts gefahrene Strecke zählt im Kilometerzähler und im Trip, aber nicht für 0–100 und Vmax. ([#126](https://github.com/SwissCheese26/engine-sandbox/issues/126), [#190](https://github.com/SwissCheese26/engine-sandbox/issues/190))
 
 ### Behoben
 
+- Beim DSG würgt Runterschalten nach N im Stand den Motor nicht mehr ab. ([#126](https://github.com/SwissCheese26/engine-sandbox/issues/126), [#190](https://github.com/SwissCheese26/engine-sandbox/issues/190))
 - Auf dem Tablet ist die Bedienleiste aufgeräumt: Zündung, Starter, Schaltknöpfe, Bremse und Gas stehen in einer Reihe an denselben Stellen wie am Handy, Prüfstand und Ton öffnest du mit „Prüfstand und Ton“. Nichts liegt mehr übereinander, und alle Knöpfe sind groß genug für den Finger. ([#193](https://github.com/SwissCheese26/engine-sandbox/issues/193), [#194](https://github.com/SwissCheese26/engine-sandbox/issues/194))
 
 ## 2026-12-11 – Eigenes Cockpit-Design aus einem Foto, E-Auto: Akku vorheizen und Drag-Modus
