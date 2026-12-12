@@ -21,9 +21,10 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-11",
-    title: "Eigenes Cockpit-Design aus einem Foto",
+    title: "Eigenes Cockpit-Design aus einem Foto, E-Auto: Akku vorheizen und Drag-Modus",
     items: [
       { kind: "neu", text: "Eigenes Design aus Foto: Wähl im Cockpit unter „Design“ ein Foto oder einen Screenshot eines echten Kombiinstruments. Dein Browser liest Farben, Helligkeit und Kontrast und schätzt, ob es ein, zwei oder drei große Rundinstrumente hat. Neben dem Foto siehst du gleich die Vorschau und kannst Farben, Anzahl der Instrumente, Zeiger, Ring, Ziffern und Leuchten anpassen. Das Ergebnis ist nah am Original, aber keine Pixelkopie, und Logos werden nicht übernommen. Gespeichert wird nur das Design, nicht das Foto, und nichts verlässt dein Gerät. Eigene Designs stehen in der Auswahl, lassen sich umbenennen und löschen und haben alles, was die anderen Designs haben.", refs: [158, 188] },
+      { kind: "neu", text: "E-Autos und Plug-in-Hybride haben den Knopf „Akku vorheizen“. Er heizt den Akku mit Strom aus dem Akku auf etwa 52 °C und zeigt den Fortschritt, z. B. „Vorheizen 23 → 52 °C · 40 %“. Das dauert je nach Außentemperatur 20 bis 45 Minuten und kostet ein paar Prozent Ladung. „Vorspulen“ springt sofort ans Ende und zeigt, wie viele Minuten übersprungen wurden. Ein warmer Akku liefert mehr Leistung: Im Winter zieht ein kaltes Auto spürbar schwächer los. Neuer Fahrmodus „Drag“: Plaid mit vorgeheiztem Akku und gekühlten Motoren, das bringt etwas mehr Spitzenleistung. Nach vielen Starts hintereinander wird der Akku zu heiß und die Leistung sinkt.", refs: [145, 189] },
     ],
   },
   {

@@ -92,7 +92,7 @@ export {
   motorMaxPowerKw, motorMaxTorque, stepMotorTemp, torqueAtCurrent,
 } from "./electric-motor.ts";
 export {
-  BATTERY_CUTOFF_C, BATTERY_DERATE_C, CELL_V_MAX, CELL_V_MIN, PACK_KWH_PER_KG, batteryLimits, cellOcv, chargeAcceptance, currentForPower,
+  BATTERY_CUTOFF_C, BATTERY_DERATE_C, CELL_V_MAX, CELL_V_MIN, PACK_KWH_PER_KG, PRECOND_HEATER_KW, PRECOND_READY_C, PRECOND_TARGET_C, batteryLimits, cellOcv, chargeAcceptance, currentForPower,
   dischargeDerate, nominalV, packAh, packEnergyKwh, packMassKg, packOcv, packResistance, stepBattery,
 } from "./battery.ts";
 export type { BatteryLimits, BatteryState } from "./battery.ts";

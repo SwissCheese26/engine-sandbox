@@ -255,6 +255,8 @@ export interface SimInputs {
   fuelEmpty?: boolean;
   /** Electric cars (issue #108, EvSimulator only): drive mode (power limit and pedal map), default "sport". */
   evDriveMode?: EvDriveMode;
+  /** Electric cars and hybrids (issue #145): "Akku vorheizen" on, the pack heater holds the pack at its optimum. Mode "drag" implies it. */
+  evPrecondition?: boolean;
   /** Hybrid drives (issue #157, HybridSimulator only): operating mode of the strategy, default "hybrid". */
   hybridMode?: HybridMode;
 }
@@ -623,7 +625,7 @@ export interface EvConfig {
   twoSpeed?: { secondRatio: number; shiftKmh: number };
 }
 
-export type EvDriveMode = "chill" | "sport" | "plaid";
+export type EvDriveMode = "chill" | "sport" | "plaid" | "drag";
 
 /** What limits the drive torque right now (for the UI). */
 export type EvLimit = "none" | "torque" | "power" | "battery" | "thermal" | "traction" | "speed";
@@ -650,6 +652,11 @@ export interface EvState {
   batteryC: number;
   motorC: number;
   driveMode: EvDriveMode;
+  /** Pack heater power now, kW (issue #145; drawn from the pack). */
+  heaterKw: number;
+  /** Preconditioning on: its target temperature, °C, and whether the pack has reached it. */
+  precondC?: number;
+  precondReady?: boolean;
   /** Present battery limits (SoC, temperature, voltage), kW. */
   maxDischargeKw: number;
   maxChargeKw: number;
