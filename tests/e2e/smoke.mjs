@@ -31,6 +31,7 @@ import { newInstanceChecks } from "./new-instance.mjs";
 import { scrollStableChecks } from "./scroll-stable.mjs";
 import { hybridGearChecks } from "./hybrid-gears.mjs";
 import { photoDesignChecks } from "./photo-design.mjs";
+import { careerChecks } from "./career.mjs";
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -1140,6 +1141,8 @@ try {
   if (!skipped) await scrollStableChecks({ browser, base, failures, errors });
   // #158: own design from a photo at 390 px (tests/e2e/photo-design.mjs)
   if (!skipped) await photoDesignChecks({ browser, base, outDir, failures, errors });
+  // Karriere (#42): beater, drag race to the result, bet, repair and tuning at 390 and 360 px (tests/e2e/career.mjs)
+  for (const [label, viewport] of [["mobile", { width: 390, height: 844 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await careerChecks({ browser, base, outDir, failures, errors, label, viewport });
 } catch (e) {
   failures.push(`Ausnahme: ${e?.stack ?? e}`);
 } finally {

@@ -1,0 +1,408 @@
+/* Karriere (#42): garage hub, dialogue, pump, results and the race strip in the App header. Tokens in tokens.css.
+   Gelb heißt Grenze: --signal only for the next goal and the amber lights. */
+.screen--career {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--hammer);
+  color: var(--alu);
+}
+.career__top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+}
+.career[data-view="drive"] .career__top {
+  display: none;
+}
+.career__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-20);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.career__money {
+  font-family: var(--font-num);
+  font-size: var(--fs-20);
+  transition: color 0.3s;
+}
+.career__money.is-up {
+  color: var(--ok);
+}
+.career__money.is-down {
+  color: var(--alu-shade);
+}
+.career__body {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-6);
+}
+.career[data-view="drive"] .career__body {
+  max-width: none;
+  padding: 0;
+}
+.career__body .plate {
+  margin: 0 0 var(--space-4);
+}
+.career__body .plate h2,
+.career__body .plate h3 {
+  margin: 0 0 var(--space-2);
+}
+.career__body .plate .btn,
+.talk .btn {
+  color: var(--engrave);
+  border-color: var(--engrave);
+  min-height: 44px;
+}
+.career__body .plate .btn--primary,
+.talk .btn--primary {
+  color: var(--alu);
+  background: var(--engrave);
+}
+.career__h {
+  margin: var(--space-3) 0;
+}
+.career__back {
+  margin-top: var(--space-2);
+}
+.career__wait {
+  padding: var(--space-6) 0;
+  text-align: center;
+}
+
+/* ── Garage: the car in the middle, four doors around it ── */
+.garage {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: 1fr;
+}
+.garage__car {
+  padding: var(--space-4);
+  border-radius: var(--radius-plate);
+  background: radial-gradient(ellipse at 50% 110%, var(--hammer-light), var(--hammer-deep) 70%);
+  border: 1px solid var(--hammer-light);
+}
+.garage__name {
+  margin: 0;
+  font-size: var(--fs-20);
+}
+.garage__meta {
+  margin: var(--space-1) 0 var(--space-3);
+  color: var(--alu-shade);
+  font-size: var(--fs-14);
+}
+.garage__tank,
+.garage__cond li {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr) 4.5em;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-14);
+}
+.garage__cond {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.garage meter,
+.pump__tank {
+  width: 100%;
+}
+.garage b {
+  text-align: right;
+}
+.garage__doors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.gdoor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-height: 88px;
+  padding: var(--space-3);
+  border: 1px solid var(--alu-shade);
+  border-radius: var(--radius-plate);
+  /* roller door slats */
+  background: repeating-linear-gradient(180deg, var(--hammer-deep) 0 9px, var(--hammer) 9px 11px);
+  color: var(--alu);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.gdoor:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+.gdoor.is-hot {
+  border-color: var(--signal);
+  box-shadow: inset 4px 0 0 var(--signal);
+}
+.gdoor__title {
+  font-size: var(--fs-20);
+  font-weight: 600;
+}
+.gdoor__sub {
+  font-size: var(--fs-12);
+  color: var(--alu-shade);
+}
+.chapter__next {
+  margin: 0 0 var(--space-2);
+}
+.chapter__goals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-14);
+}
+.chapter__goals li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: 2px 0;
+}
+.chapter__goals .is-done span {
+  color: #3d5a34;
+  font-weight: 600;
+}
+.garage__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+@media (min-width: 760px) {
+  .garage {
+    grid-template-columns: 1fr 1.2fr;
+  }
+  .garage__car {
+    grid-row: span 2;
+  }
+}
+
+/* ── Events, shop ── */
+.evs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ev.is-locked {
+  opacity: 0.7;
+}
+.ev p {
+  margin: 0 0 var(--space-2);
+}
+.ev__lock {
+  font-style: italic;
+}
+.shop__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.shop__list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--alu-shade);
+}
+.shop__note {
+  font-size: var(--fs-12);
+}
+.dyno {
+  padding: var(--space-3);
+  border: 1px solid var(--alu-shade);
+  border-radius: var(--radius-plate);
+}
+.dyno h3 {
+  margin: 0 0 var(--space-2);
+}
+.dyno__row {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr) 4.5em;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+.dyno__row i {
+  display: block;
+  height: 12px;
+  width: var(--w);
+  background: var(--alu-shade);
+  animation: dyno-pull 1.2s ease-out both;
+}
+.dyno__row.is-after i {
+  background: var(--ink-power);
+  animation-delay: 0.6s;
+}
+@keyframes dyno-pull {
+  from {
+    width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dyno__row i {
+    animation: none;
+  }
+}
+
+/* ── Dialogue ── */
+.talk {
+  width: min(520px, calc(100vw - 24px));
+  margin: auto auto var(--space-5);
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-plate);
+  background: var(--alu);
+  color: var(--engrave);
+}
+.talk::backdrop {
+  background: rgba(20, 26, 24, 0.55);
+}
+.talk__who {
+  margin: 0 0 var(--space-1);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: var(--fs-14);
+}
+.talk__who--dennis {
+  color: var(--ink-torque);
+}
+.talk__who--gerd {
+  color: var(--ink-power);
+}
+.talk__line {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-16);
+}
+.talk__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+/* ── Pump ── */
+.pump__display {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  background: var(--engrave);
+  color: var(--ok);
+  font-family: var(--font-num);
+  font-size: var(--fs-25);
+  border-radius: var(--radius-plate);
+}
+.pump .btn {
+  margin: var(--space-3) var(--space-2) 0 0;
+}
+.pump__nozzle {
+  touch-action: none;
+  user-select: none;
+}
+
+/* ── Result ── */
+.result__dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+.result__dl dt {
+  font-size: var(--fs-12);
+}
+.result__dl dd {
+  margin: 0;
+  font-weight: 600;
+}
+.result__prize {
+  font-size: var(--fs-20);
+}
+.result__scroll {
+  overflow-x: auto;
+}
+.result__tab {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-14);
+}
+.result__tab th,
+.result__tab td {
+  white-space: nowrap;
+  padding: 2px 4px;
+  text-align: left;
+}
+.result__tab small {
+  display: block;
+  font-size: var(--fs-12);
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.result__tab .is-me {
+  background: var(--alu-shade);
+  font-weight: 600;
+}
+.result__note {
+  font-size: var(--fs-12);
+}
+
+/* ── Race strip in the App header ── */
+.rhud {
+  /* hangs below the header over the stage: the layout under it does not move */
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 5;
+  padding: var(--space-1) var(--space-4);
+  background: var(--hammer-deep);
+  border-bottom: 1px solid var(--signal);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.rhud__tree {
+  display: inline-flex;
+  gap: 4px;
+}
+.rhud__tree i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--hammer-deep);
+  border: 1px solid var(--alu-shade);
+}
+.rhud__tree i.on {
+  background: var(--signal);
+}
+.rhud__tree i.g.on {
+  background: #3fbf4f;
+}
+.rhud__main {
+  font-family: var(--font-num);
+  font-size: var(--fs-20);
+  min-width: 4.5em;
+}
+.rhud__sub {
+  min-width: 0;
+  font-size: var(--fs-14);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

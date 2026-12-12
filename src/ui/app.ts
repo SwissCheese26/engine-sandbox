@@ -11,6 +11,7 @@ import { nextDriveMode, rangeText } from "./layouts/ev-logic.ts";
 import { avgL100 } from "./layouts/logic.ts";
 import { put, summaryPlate } from "./bench-summary.ts";
 import { PS_PER_KW } from "../data/ev-tuning.ts";
+import type { TuningStage } from "../data/tuning.ts";
 import { prefs } from "./settings.ts";
 import { toUnit } from "./units.ts";
 import { customSetup, loadOwnVehicle, saveOwnVehicle, setOwnVehicleActive, takePendingSetup, type PendingSetup } from "./sandbox-setup.ts";
@@ -160,6 +161,24 @@ export class App {
 
   private iceSum = summaryPlate("ice");
   private iceSumS = 0;
+
+  /** Career race mode (#42): called every vehicle frame; `hold` applies the service brake (staging, after the finish). */
+  race: { hold: boolean; onFrame(f: { dt: number; s: EngineState; brake: number }): void } | null = null;
+
+  /** Career (#42): the vehicle on the chassis dyno (tank, route position, wear). */
+  get drivetrain() {
+    return this.gearbox.drivetrain;
+  }
+
+  /** Career (#42): a strip under the header (race timer, start lights). */
+  addToHeader(el: HTMLElement) {
+    this.header.append(el);
+  }
+
+  /** Career (#42): bought tuning step of the Werkbank. */
+  setTuningStage(stage: TuningStage) {
+    this.bench.setStage(stage);
+  }
 
   /** Werkbank summary of a combustion drive (#154), twice a second: the same rows as the E-Tuner's. */
   private iceSummary(dt: number, rangeKm: number) {
@@ -807,7 +826,9 @@ export class App {
           // vehicle systems (#83): air pressure limits the service brake, spring brakes below 4.5 bar, retarder, AdBlue
           const sx = this.stepSystems(dt, true);
           const gate = this.evSim ? this.shiftPad.pedalGate : 1;
-          const vehicle = d.inputs(dt, sim.state, this.inputs.pedal * gate, sx.brake);
+          // career race mode (#42): the held service brake stages the car and stops it after the finish
+          const brake = this.race?.hold ? 1 : sx.brake;
+          const vehicle = d.inputs(dt, sim.state, this.inputs.pedal * gate, brake);
           if (sx.retarderG > 0) vehicle.brake = Math.min(1, (vehicle.brake ?? 0) + sx.retarderG / BRAKE_MAX_G);
           // environment (issue #23): outside temperature and air pressure of the test track reach the engine intake
           // tank: an empty tank starves the engine (no injection), it stalls and does not restart
@@ -818,6 +839,7 @@ export class App {
           // at the pump AdBlue is topped up too (the tank level jumps up)
           if (d.tank.levelL > this.lastTankL + 0.5) this.systems.adblue.refill();
           this.lastTankL = d.tank.levelL;
+          this.race?.onFrame({ dt, s, brake });
         } else {
           this.stepSystems(dt, false);
           s = sim.step(dt, this.inputs);

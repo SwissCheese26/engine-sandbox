@@ -1,5 +1,5 @@
 // Hauptmenü (#42, stage 1): the front of the workshop hall. Four roller doors lead to the modes, a
-// narrow side door to the settings. Sandbox and Engine Builder (#72) open; Car Builder and Karriere are shown
+// narrow side door to the settings. Sandbox, Engine Builder (#72) and Karriere open; Car Builder is shown
 // closed with "kommt bald". No engine sound here (planned later).
 import { SandboxWizard } from "./sandbox-wizard.ts";
 import { bugButton } from "./bug-dialog.ts";
@@ -17,7 +17,7 @@ const DOORS: Door[] = [
   { no: "Tor 1", title: "Sandbox", text: "Alles frei: Motor bauen, Prüfstand, Rollenprüfstand, Bibliothek.", href: "#sandbox" },
   { no: "Tor 2", title: "Engine Builder", text: "Motor Schritt für Schritt bauen, speichern, hochdrehen und fahren.", href: "#builder" },
   { no: "Tor 3", title: "Car Builder", text: "Schritt für Schritt vom Karosserietyp zum fertigen Auto." },
-  { no: "Tor 4", title: "Karriere", text: "Mit der Schrottkarre anfangen, Rennen fahren, aufsteigen." },
+  { no: "Tor 4", title: "Karriere", text: "Mit der Schrottkarre anfangen, Rennen fahren, aufsteigen.", href: "#career" },
 ];
 
 export class MainMenu {
