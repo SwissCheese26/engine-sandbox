@@ -30,6 +30,7 @@ import { powerReadoutChecks } from "./power-readouts.mjs";
 import { newInstanceChecks } from "./new-instance.mjs";
 import { scrollStableChecks } from "./scroll-stable.mjs";
 import { hybridGearChecks } from "./hybrid-gears.mjs";
+import { photoDesignChecks } from "./photo-design.mjs";
 
 const require = createRequire(import.meta.url);
 let playwright;
@@ -1183,6 +1184,8 @@ try {
   if (!skipped) await hybridGearChecks({ browser, base, outDir, failures, errors, label: "mobile", viewport: { width: 390, height: 844 } });
   // #175: the page does not scroll by itself on a phone while driving (tests/e2e/scroll-stable.mjs)
   if (!skipped) await scrollStableChecks({ browser, base, failures, errors });
+  // #158: own design from a photo at 390 px (tests/e2e/photo-design.mjs)
+  if (!skipped) await photoDesignChecks({ browser, base, outDir, failures, errors });
 } catch (e) {
   failures.push(`Ausnahme: ${e?.stack ?? e}`);
 } finally {

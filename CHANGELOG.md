@@ -4,7 +4,7 @@ Alle sichtbaren Änderungen an der Prüfzelle, neueste zuerst. Aufbau nach [Keep
 
 _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `bun scripts/changelog.ts` ausführen._
 
-## 2026-12-11 – Rückwärtsgang für alle Fahrzeuge
+## 2026-12-12 – Rückwärtsgang für alle Fahrzeuge
 
 ### Neu
 
@@ -13,6 +13,12 @@ _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `
 ### Behoben
 
 - Beim DSG würgt Runterschalten nach N im Stand den Motor nicht mehr ab. ([#126](https://github.com/SwissCheese26/engine-sandbox/issues/126), [#190](https://github.com/SwissCheese26/engine-sandbox/issues/190))
+
+## 2026-12-11 – Eigenes Cockpit-Design aus einem Foto
+
+### Neu
+
+- Eigenes Design aus Foto: Wähl im Cockpit unter „Design“ ein Foto oder einen Screenshot eines echten Kombiinstruments. Dein Browser liest Farben, Helligkeit und Kontrast und schätzt, ob es ein, zwei oder drei große Rundinstrumente hat. Neben dem Foto siehst du gleich die Vorschau und kannst Farben, Anzahl der Instrumente, Zeiger, Ring, Ziffern und Leuchten anpassen. Das Ergebnis ist nah am Original, aber keine Pixelkopie, und Logos werden nicht übernommen. Gespeichert wird nur das Design, nicht das Foto, und nichts verlässt dein Gerät. Eigene Designs stehen in der Auswahl, lassen sich umbenennen und löschen und haben alles, was die anderen Designs haben. ([#158](https://github.com/SwissCheese26/engine-sandbox/issues/158), [#188](https://github.com/SwissCheese26/engine-sandbox/issues/188))
 
 ## 2026-12-04 – Suche und Marken in den Fahrzeuglisten, Maximum wählt passende Reifen, Hybrid-Getriebe einstellbar, Zusatzinstrumente für Motor- und E-Leistung und beide Verbräuche
 
