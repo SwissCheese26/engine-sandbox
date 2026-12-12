@@ -344,7 +344,7 @@ export class EvSimulator {
       if (pdc > 0) this.energy += (pdc * h) / 3600;
       else this.regen += (-pdc * h) / 3600;
       this.tripKwh += (pdc * h) / 3600;
-      if (c) this.tripKm += (x.vSpeed * h) / 1000;
+      if (c) this.tripKm += (Math.abs(x.vSpeed) * h) / 1000;
       sumT += tRef;
       sumPm += pm;
       sumPdc += pdc;
@@ -371,19 +371,19 @@ export class EvSimulator {
     s.vehicleSpeedMs = c ? x.vSpeed : 0;
     if (c && c.grip !== undefined) {
       s.wheelSpeedMs = x.vWheel;
-      s.wheelSlip = (x.vWheel - x.vSpeed) / Math.max(1, x.vSpeed);
+      s.wheelSlip = (Math.abs(x.vWheel) - Math.abs(x.vSpeed)) / Math.max(1, Math.abs(x.vSpeed)); // #126: on the magnitude, also in reverse
       s.wheelSpin = x.spin;
       s.wheelsLocked = x.locked;
       s.tyreForceN = x.tyreF;
       s.accelMs2 = x.aLong;
-      s.brakeSlip = slipRatio(x.vBrk, x.vSpeed);
+      s.brakeSlip = slipRatio(Math.abs(x.vBrk), Math.abs(x.vSpeed));
       s.absActive = x.absT < 0.3;
       s.absCycles = x.absCycles;
       const demand = clamp(c.brake ?? 0, 0, 1) * BRAKE_MAX_G * c.vehicle.massKg * G;
       s.absPressure = demand > 1 ? clamp(x.absF / demand, 0, 1) : 0;
       s.roadGrip = x.grip;
     }
-    const kmh = (c ? x.vSpeed : 0) * 3.6;
+    const kmh = (c ? Math.abs(x.vSpeed) : 0) * 3.6;
     s.ev = this.evState(ready, modeId, pDc, sumRegen / nSub, pMech, kmh, last.limit, last.frontNm, last.rearNm, motorC, bl);
     s.warnings = this.warnings(motorC);
     this.s = s;
@@ -399,7 +399,7 @@ export class EvSimulator {
     const r = c?.vehicle.wheelRadiusM ?? 0.33;
     const m = c?.vehicle.massKg ?? 2000;
     const brakePedal = clamp(c?.brake ?? 0, 0, 1);
-    const v = c ? x.vSpeed : 0;
+    const v = c ? Math.abs(x.vSpeed) : 0; // #126: the motors reverse with R, regen works on the magnitude
     // wheel force capacity per motor (+ motoring)
     const fCap = motors.map((mo, i) => (tMax[i]! * mo.ratio * eta) / r);
     const front = (i: number) => motors[i]!.axle === "front";

@@ -4,12 +4,14 @@
 import type { Drivetrain } from "../core/index.ts";
 import { getSettings } from "./settings.ts";
 
-/** Drive selector of an electric car (#108): P = parking brake, N = no drive torque, D = drive (no reverse in the model yet). */
-export type EvSelector = "P" | "N" | "D";
+/** Drive selector of an electric car (#108): P = parking brake, R = reverse (#126: motors reversed), N = no drive torque, D = drive. */
+export type EvSelector = "P" | "R" | "N" | "D";
+const ORDER: readonly EvSelector[] = ["P", "R", "N", "D"];
 
 export class ShiftPad {
   readonly el: HTMLElement;
   private gearOut: HTMLElement;
+  private revBtn: HTMLButtonElement;
   private last = "";
   private evEl: HTMLElement;
   private electric = false;
@@ -25,11 +27,21 @@ export class ShiftPad {
       <button type="button" class="shiftpad__btn" data-shift="1" aria-label="Hochschalten" title="Hochschalten (E)">▲</button>
       <output class="shiftpad__gear num" aria-live="off">N</output>
       <button type="button" class="shiftpad__btn" data-shift="-1" aria-label="Runterschalten" title="Runterschalten (Q)">▼</button>
-      <div class="shiftpad__ev" role="radiogroup" aria-label="Fahrstufe" hidden>${(["P", "N", "D"] as const)
+      <button type="button" class="shiftpad__btn shiftpad__rev" aria-label="Rückwärtsgang" aria-pressed="false" title="Rückwärtsgang, nur im Stand (R)">R</button>
+      <div class="shiftpad__ev" role="radiogroup" aria-label="Fahrstufe" hidden>${ORDER
         .map((p) => `<button type="button" class="shiftpad__sel num" role="radio" aria-checked="${p === "D"}" data-sel="${p}" title="Fahrstufe ${p} (Q / E)">${p}</button>`)
         .join("")}</div>`;
     this.el = el;
     this.gearOut = el.querySelector("output")!;
+    // R (#126): in and out of reverse at standstill (the drivetrain refuses it while rolling)
+    this.revBtn = el.querySelector(".shiftpad__rev")!;
+    this.revBtn.addEventListener("click", () => {
+      const d = this.dt();
+      d.setReverse(!d.state.reverse);
+    });
+    this.revBtn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") e.stopPropagation(); // not the gas key
+    });
     this.evEl = el.querySelector(".shiftpad__ev")!;
     this.evEl.querySelectorAll<HTMLButtonElement>("[data-sel]").forEach((b) => {
       b.addEventListener("click", () => this.select(b.dataset.sel as EvSelector));
@@ -57,7 +69,7 @@ export class ShiftPad {
     });
   }
 
-  /** Electric car loaded: P/N/D instead of ▲ gear ▼, back to D. */
+  /** Electric car loaded: P/R/N/D instead of ▲ gear ▼, back to D. */
   setElectric(on: boolean) {
     this.electric = on;
     this.el.classList.toggle("is-ev", on);
@@ -72,24 +84,38 @@ export class ShiftPad {
   /** Q / E (#154 review: the shift keys of the combustion car): one step towards P or D; false for a combustion car. */
   step(dir: 1 | -1): boolean {
     if (!this.electric) return false;
-    const order: EvSelector[] = ["P", "N", "D"];
-    this.select(order[Math.max(0, Math.min(2, order.indexOf(this.selector) + dir))]!);
+    const at = (i: number) => ORDER[Math.max(0, Math.min(ORDER.length - 1, i))]!;
+    const i = ORDER.indexOf(this.selector) + dir;
+    // R refused while rolling (#126): the step goes on to the next position
+    if (!this.select(at(i))) this.select(at(i + dir));
     return true;
   }
 
-  /** P applies the parking brake; leaving P releases it. */
-  select(p: EvSelector) {
-    if (!this.electric) return;
+  /**
+   * P applies the parking brake; leaving P releases it. R and D set the motor direction – only at standstill
+   * (#126): refused while rolling, the selector stays. P and N keep the direction.
+   */
+  select(p: EvSelector): boolean {
+    if (!this.electric) return false;
     const d = this.dt();
+    if ((p === "R" || p === "D") && !d.setReverse(p === "R")) return false;
     if (p === "P") d.setParkingBrake(true);
     else if (this.selector === "P") d.setParkingBrake(false);
     this.selector = p;
     this.syncSel();
+    return true;
   }
 
-  /** Pedal factor of the drive selector: 1 in D (and for combustion cars), else 0. */
+  /** R key (#126): R ↔ D on the selector of an electric car; false for a combustion car. */
+  toggleReverse(): boolean {
+    if (!this.electric) return false;
+    this.select(this.selector === "R" ? "D" : "R");
+    return true;
+  }
+
+  /** Pedal factor of the drive selector: 1 in D and R (and for combustion cars), else 0. */
   get pedalGate(): number {
-    return !this.electric || this.selector === "D" ? 1 : 0;
+    return !this.electric || this.selector === "D" || this.selector === "R" ? 1 : 0;
   }
 
   private syncSel() {
@@ -109,9 +135,11 @@ export class ShiftPad {
       this.syncSel();
     }
     const gear = s.shifting && s.type === "manual" ? "–" : d.gearLabel();
-    const key = `${show}|${mode}|${gear}`;
+    const key = `${show}|${mode}|${gear}|${d.canReverse}`;
     if (key === this.last) return;
     this.last = key;
+    this.revBtn.setAttribute("aria-pressed", String(!!s.reverse));
+    this.revBtn.disabled = !d.canReverse;
     this.el.hidden = !show;
     this.el.classList.toggle("is-auto", mode === "auto");
     this.gearOut.textContent = gear;

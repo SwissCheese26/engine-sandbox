@@ -476,6 +476,7 @@ async function gearsChecks(page, label) {
   });
   if (ink < 200) failures.push(`${label}: Zugkraftdiagramm leer (${ink} farbige Pixel)`);
   await parkChecks(page, label);
+  await reverseChecks(page, label);
   const hasAuto = await page.evaluate(() => [...document.querySelectorAll('select[data-control="gearbox"] option')].some((o) => o.value === "automatic" && !o.hidden));
   if (!hasAuto) failures.push(`${label}: Wandlerautomatik fehlt in der Getriebeauswahl`);
   await page.selectOption('select[data-control="gear-count"]', "8");
@@ -584,6 +585,51 @@ async function parkChecks(page, label) {
   await page.locator(".gears").screenshot({ path: join(outDir, `smoke-${label}-park-gears.png`) });
   await page.locator(".deck").screenshot({ path: join(outDir, `smoke-${label}-park-deck.png`) });
   console.log(`${label}: Feststellbremse ${st.lamp}, P-Taste ${Math.round(bb?.width ?? 0)}×${Math.round(bb?.height ?? 0)} px, Übersetzung 1. Gang ${applied}`);
+}
+
+/**
+ * Reverse gear (#126): stopped, R pressed, a little gas – the speed is negative inside, the gear display shows "R",
+ * the speedometer |v|; R again at standstill leaves reverse.
+ */
+async function reverseChecks(page, label) {
+  const dt = () => page.evaluate(() => {
+    const a = window.__pruefzelle;
+    const d = a.gearbox.drivetrain;
+    return { rev: !!d.state.reverse, v: (a.evSim ?? a.sim).state.vehicleSpeedMs ?? 0, kmh: d.state.speedKmh, gear: document.querySelector(".gearbox__gear")?.textContent?.trim() };
+  });
+  const hold0 = await page.evaluate(() => {
+    const d = window.__pruefzelle.gearbox.drivetrain;
+    const h = d.autoHoldEnabled;
+    d.setAutoHold(false);
+    d.setParkingBrake(false);
+    document.activeElement?.blur();
+    return h;
+  });
+  await page.keyboard.press("r");
+  await page.waitForTimeout(150);
+  const on = await dt();
+  await page.keyboard.down("w");
+  await page.waitForTimeout(1200);
+  await page.keyboard.up("w");
+  const moving = await dt();
+  if (!on.rev) failures.push(`${label}: Taste R legt im Stand keinen Rückwärtsgang ein`);
+  if (!(moving.v < -0.3)) failures.push(`${label}: Rückwärtsgang: Geschwindigkeit nicht negativ (${moving.v})`);
+  if (moving.gear !== "R") failures.push(`${label}: Ganganzeige zeigt nicht R („${moving.gear}“)`);
+  if (!(moving.kmh > 0)) failures.push(`${label}: Tacho zeigt im Rückwärtsgang nicht |v| (${moving.kmh})`);
+  await page.locator(".deck").screenshot({ path: join(outDir, `smoke-${label}-reverse-deck.png`) });
+  // brake to a stop, R leaves reverse, the parking brake back on for the later steps
+  await page.keyboard.down("s");
+  await page.waitForFunction(() => (window.__pruefzelle?.gearbox.drivetrain.state.speedKmh ?? 99) < 0.5, null, { timeout: 15000 }).catch(() => failures.push(`${label}: bremst rückwärts nicht bis zum Stand`));
+  await page.keyboard.press("r");
+  await page.keyboard.up("s");
+  const off = await dt();
+  if (off.rev) failures.push(`${label}: Taste R im Stand verlässt den Rückwärtsgang nicht`);
+  await page.evaluate((h) => {
+    const d = window.__pruefzelle.gearbox.drivetrain;
+    d.setAutoHold(h);
+    d.setParkingBrake(true);
+  }, hold0);
+  console.log(`${label}: Rückwärtsgang ${fmt(moving.v * 3.6)} km/h intern, Anzeige ${moving.gear}`);
 }
 
 /** Height of the bottom control bar in px. */

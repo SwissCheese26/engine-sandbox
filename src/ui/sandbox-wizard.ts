@@ -73,7 +73,7 @@ const ICON = {
 const CHEATS: { icon: string; title: string; html: string }[] = [
   { icon: ICON.key, title: "Zündung und Start", html: "Unten links in der Bedienleiste: Schlüssel drehen (<kbd>I</kbd>), dann den Anlasser halten (<kbd>A</kbd>), bis der Motor läuft." },
   { icon: ICON.pedals, title: "Gas und Bremse", html: "Gas mit <kbd>W</kbd>, <kbd>Leertaste</kbd> oder <kbd>↑</kbd>, Bremse mit <kbd>S</kbd>. Auf dem Handy die Pedale unten rechts." },
-  { icon: ICON.shift, title: "Schalten", html: "Hoch <kbd>E</kbd>, runter <kbd>Q</kbd>, oder ▲ und ▼ neben den Pedalen. Automatik: Knopf „Automatik (D)“." },
+  { icon: ICON.shift, title: "Schalten", html: "Hoch <kbd>E</kbd>, runter <kbd>Q</kbd>, oder ▲ und ▼ neben den Pedalen. Rückwärtsgang im Stand: <kbd>R</kbd> oder unter N noch einmal ▼. Automatik: Knopf „Automatik (D)“." },
   { icon: ICON.park, title: "Handbremse", html: "Taste <kbd>P</kbd> oder die P-Taste neben der Bremse. Auto-Hold hält das Auto im Stand von selbst." },
   { icon: ICON.cruise, title: "Tempomat", html: "Setzen mit <kbd>C</kbd>, schneller <kbd>+</kbd>, langsamer <kbd>−</kbd>, wieder aufnehmen <kbd>R</kbd>, Begrenzer <kbd>L</kbd>." },
   { icon: ICON.route, title: "Umwelt und Strecke", html: "Auf dem Rollenprüfstand unter „Umwelt &amp; Assistenten“, im Cockpit über die Streckenzeile. Wetter, Höhe, Steigung, ABS und ESP." },

@@ -20,6 +20,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-12",
+    title: "Rückwärtsgang für alle Fahrzeuge",
+    items: [
+      { kind: "neu", text: "Rückwärtsgang für Autos, Lkw, Busse, E-Autos und Hybride (Motorräder haben keinen). Einlegen nur im Stand: Taste R, Knopf R neben den Schaltknöpfen, beim Schaltgetriebe auch ▼ unter N, beim E-Auto und Hybrid der Wähler P R N D. Die Ganganzeige zeigt R, eine weiße R-Leuchte brennt, der Tacho zeigt das Tempo ohne Minus. E-Auto, Hybrid und Automatik fahren rückwärts höchstens 25 km/h, das Schaltgetriebe bis zum Begrenzer im R-Gang. In N rollt das Auto am Berg auch zurück. Rückwärts gefahrene Strecke zählt im Kilometerzähler und im Trip, aber nicht für 0–100 und Vmax.", refs: [126, 190] },
+      { kind: "behoben", text: "Beim DSG würgt Runterschalten nach N im Stand den Motor nicht mehr ab.", refs: [126, 190] },
+    ],
+  },
+  {
     date: "2026-12-11",
     title: "Eigenes Cockpit-Design aus einem Foto, E-Auto: Akku vorheizen und Drag-Modus",
     items: [

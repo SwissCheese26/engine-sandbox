@@ -84,9 +84,9 @@ export async function evChecks({ browser, base, outDir, failures, errors, label,
     sel: document.querySelector('.shiftpad__sel[aria-checked="true"]')?.textContent,
   }));
   if (/[−-]\s*\d/.test(ro.cons) || !/km/.test(ro.range) || !ro.charge || ro.refuel || ro.sel !== "D") fail(`Anzeigen im Getriebe-Pult (${JSON.stringify(ro)})`);
-  // P N D (review #125): no dead R; "Halten" releasing the parking brake moves the selector from P to N
+  // P R N D (#126: R is back, the motors reverse); "Halten" releasing the parking brake moves the selector from P to N
   const sels = await page.$$eval(".shiftpad__sel", (b) => b.map((x) => x.textContent).join(""));
-  if (sels !== "PND") fail(`Fahrstufen ${sels} statt PND`);
+  if (sels !== "PRND") fail(`Fahrstufen ${sels} statt PRND`);
   await page.keyboard.down("s");
   await page.waitForFunction(() => (window.__pruefzelle?.gearbox.drivetrain.state.speedKmh ?? 99) < 0.5, null, { timeout: 30000 }).catch(() => fail("bremst nicht bis zum Stand (P)"));
   await page.keyboard.up("s");

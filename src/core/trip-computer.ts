@@ -37,12 +37,12 @@ export class TripComputer {
 
   /**
    * Adds one frame. `dt` in s. Only counts when `driving` (chassis dyno) and the engine runs.
-   * Ignores invalid values (NaN, negative) so a glitch can never corrupt the odometer.
+   * Ignores invalid values (NaN) so a glitch can never corrupt the odometer; distance is |v|·dt (#126: reverse counts).
    */
   step(dt: number, s: EngineState, driving: boolean): void {
     if (!driving || !s.running || !(dt > 0) || dt > 1) return;
     const v = s.vehicleSpeedMs ?? 0;
-    const km = Number.isFinite(v) && v > 0 ? (v * dt) / 1000 : 0;
+    const km = Number.isFinite(v) ? (Math.abs(v) * dt) / 1000 : 0; // #126: reversing counts too
     const fuelL = Number.isFinite(s.fuelFlowLh) && s.fuelFlowLh > 0 ? (s.fuelFlowLh * dt) / 3600 : 0;
     for (const c of [this.d.total, this.d.tripA]) {
       c.km += km;
