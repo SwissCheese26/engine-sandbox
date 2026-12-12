@@ -288,7 +288,7 @@ export class App {
     this.evMode = m;
     this.evPanel.setMode(m, false);
     this.inputs.evDriveMode = m;
-    this.announce(`Fahrmodus ${m === "chill" ? "Chill" : m === "sport" ? "Sport" : "Plaid"}.`);
+    this.announce(`Fahrmodus ${m === "chill" ? "Chill" : m === "sport" ? "Sport" : m === "drag" ? "Drag" : "Plaid"}.`);
   }
 
   /** Switches the view (#26). The simulation, the bench and every measured run stay as they are. */
@@ -496,6 +496,15 @@ export class App {
     };
     // Elektro-Platte (#108)
     this.evPanel.onMode = (m) => (this.hyCfg ? this.setHybridMode(m as HybridMode) : this.setEvMode(m as EvDriveMode));
+    this.evPanel.onPrecondition = (on) => {
+      this.inputs.evPrecondition = on;
+      this.announce(on ? "Akku vorheizen an." : "Akku vorheizen aus.");
+    };
+    this.evPanel.onFastForward = () => {
+      const min = Math.round((this.evSim?.fastForwardPrecondition() ?? 0) / 60);
+      this.evPanel.skippedMin = min;
+      this.announce(`Vorgespult: ${min} Minuten, Akku vorgeheizt.`);
+    };
     this.evPanel.onCharge = (soc) => {
       // hybrid (#157): the buttons mean the usable charge; setSoc keeps it inside the window
       const hy = this.hyCfg;
