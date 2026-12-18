@@ -19,6 +19,8 @@ export interface CareerCar {
   carId: string;
   km: number;
   fuelL: number;
+  /** Electric / plug-in car (#108): state of charge 0 … 1 (undefined = combustion, or full). */
+  soc?: number;
   stage: TuningStage;
   /** Condition per part, % (100 = new). */
   cond: Record<Part, number>;
@@ -75,7 +77,9 @@ export function parseCareer(raw: unknown): CareerState | null {
       if (v === null) return null;
       cc[p] = v;
     }
-    cars.push({ uid: x.uid, carId: lib.id, km, fuelL, stage: stage as TuningStage, cond: cc });
+    const soc = x.soc === undefined ? undefined : num(x.soc, 0, 1);
+    if (soc === null) return null;
+    cars.push({ uid: x.uid, carId: lib.id, km, fuelL, ...(soc === undefined ? {} : { soc }), stage: stage as TuningStage, cond: cc });
   }
   if (!cars.length || !cars.some((c) => c.uid === r.active)) return null;
   const best = (r.best && typeof r.best === "object" ? r.best : {}) as Record<string, unknown>;

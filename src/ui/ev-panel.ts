@@ -29,6 +29,8 @@ export class EvStatus {
   private hybrid: Readonly<HybridConfig> | null = null;
   /** Set by the app: charge the battery to this state of charge. */
   onCharge: (soc: number) => void = () => {};
+  /** Set by the app: open the charging session (#108). */
+  onChargeOpen: () => void = () => {};
   /** "Akku vorheizen" (#145): button, its state and the pack temperature when it started. */
   private preBtn!: HTMLButtonElement;
   precondition = false;
@@ -69,10 +71,12 @@ export class EvStatus {
     const charge = document.createElement("div");
     charge.className = "gearbox__ev gearbox__charge";
     charge.hidden = true;
-    charge.innerHTML = `<dt>Laden auf</dt><dd>${[[0.9, "90 %"], [1, "100 %"], [0.1, "10 %"]].map(([soc, l]) => `<button type="button" class="btn btn--small" data-control="charge-${Math.round(Number(soc) * 100)}" data-soc="${soc}"${soc === 0.1 ? ' title="Zum Testen: Akku fast leer"' : ""}>${l}</button>`).join("")}</dd>`;
+    // #108: a charging session with the real curve (charge-panel.ts); "10 %" stays as a quick test button
+    charge.innerHTML = `<dt>Laden</dt><dd><button type="button" class="btn btn--small" data-control="charge-open" aria-haspopup="dialog" title="Ladesäule wählen, Ladekurve live, Zeit und Kosten">An die Säule …</button><button type="button" class="btn btn--small" data-control="charge-10" data-soc="0.1" title="Zum Testen: Akku fast leer">10 %</button></dd>`;
     this.chargeBtns = [...charge.querySelectorAll<HTMLButtonElement>("button")];
     this.chargeRow = charge;
-    for (const b of this.chargeBtns) b.addEventListener("click", () => this.onCharge(Number(b.dataset.soc)));
+    charge.querySelector("[data-control=charge-10]")!.addEventListener("click", () => this.onCharge(0.1));
+    charge.querySelector("[data-control=charge-open]")!.addEventListener("click", () => this.onChargeOpen());
     this.rows = [
       row("Ladezustand", "soc"),
       charge,

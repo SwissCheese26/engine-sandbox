@@ -225,3 +225,12 @@ test("the C1 on the quarter mile and the Vmax straight (same core as the player)
   expect(v.vmaxKmh).toBeGreaterThan(140);
   expect(v.vmaxKmh).toBeLessThan(185);
 });
+
+// #108: an electric career car keeps its state of charge; a broken value rejects the save
+test("career car SoC round-trips and is validated", () => {
+  const c = newCareer();
+  c.cars[0]!.soc = 0.42;
+  expect(parseCareer(JSON.parse(JSON.stringify(c)))!.cars[0]!.soc).toBe(0.42);
+  (c.cars[0] as { soc: number }).soc = 3;
+  expect(parseCareer(JSON.parse(JSON.stringify(c)))).toBeNull();
+});

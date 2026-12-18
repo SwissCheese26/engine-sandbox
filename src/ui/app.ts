@@ -5,6 +5,7 @@ import { RangeEstimator, packKwhLeft, ratedLPer100 } from "./range-estimator.ts"
 import type { EvConfig, EvDriveMode, HybridConfig, HybridMode } from "../core/index.ts";
 import { EvBench } from "./ev-bench.ts";
 import { EvStatus } from "./ev-panel.ts";
+import { ChargeDialog } from "./charge-panel.ts";
 import { loadEvTuning, saveEvTuning } from "./ev-tuning-store.ts";
 import { tuneEv, type TunedEv } from "../data/ev-tuning.ts";
 import { nextDriveMode, rangeText } from "./layouts/ev-logic.ts";
@@ -73,6 +74,7 @@ export class App {
   private hyMode: HybridMode = "hybrid";
   private evEmptyUntil = 0;
   private evPanel = new EvStatus();
+  private chargeDlg = new ChargeDialog();
   /** Werkbank, Elektroantrieb (#108): the E-Tuner plates. */
   private evBench = new EvBench();
   /** Set while the Elektro-Platte applies tuning (the same car, the charge stays). */
@@ -529,6 +531,20 @@ export class App {
       const hy = this.hyCfg;
       this.evSim?.setSoc(hy ? hy.socMin + soc * (hy.socMax - hy.socMin) : soc);
       this.announce(`Akku auf ${Math.round(soc * 100)} % geladen.`);
+    };
+    this.evPanel.onChargeOpen = () => {
+      const sim = this.evSim;
+      const ev = sim?.state.ev;
+      if (!sim || !ev || this.gearbox.drivetrain.state.speedKmh > 0.5) return;
+      const hy = this.hyCfg;
+      if (!this.chargeDlg.el.isConnected) document.body.append(this.chargeDlg.el);
+      void this.chargeDlg
+        .open({ ev: sim.ev, soc: ev.soc, tempC: ev.batteryC, ambientC: this.inputs.ambientC, targets: hy ? [{ label: "Voll", soc: hy.socMax }] : undefined })
+        .then((r) => {
+          if (!r) return;
+          sim.setSoc(r.soc);
+          this.announce(`Geladen auf ${Math.round(r.soc * 100)} %: ${fmt(r.gridKwh, 1)} kWh in ${Math.round(r.t / 60)} Minuten, ${fmt(r.costEur, 2)} Euro.`);
+        });
     };
     this.evBench.onFactory = () => {
       if (this.gearbox.drivetrain.state.speedKmh > 0.5) return false;
