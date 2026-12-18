@@ -433,6 +433,12 @@
 .chargep__field select {
   width: 100%;
   min-width: 0;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 2px;
+  border: 1px solid var(--alu-shade);
+  background: var(--hammer);
+  color: var(--alu);
 }
 .chargep__targets {
   display: flex;

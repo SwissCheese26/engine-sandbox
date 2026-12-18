@@ -79,7 +79,7 @@ export async function evChecks({ browser, base, outDir, failures, errors, label,
   const ro = await page.evaluate(() => ({
     cons: document.querySelector('.gearbox__ev [data-o="cons"]')?.textContent ?? "",
     range: document.querySelector('.gearbox__ev [data-o="range"]')?.textContent ?? "",
-    charge: !!document.querySelector('.gearbox__charge [data-control="charge-90"]')?.getClientRects().length,
+    charge: !!document.querySelector('.gearbox__charge [data-control="charge-open"]')?.getClientRects().length,
     refuel: !!document.querySelector('[data-control="refuel"]')?.getClientRects().length,
     sel: document.querySelector('.shiftpad__sel[aria-checked="true"]')?.textContent,
   }));
