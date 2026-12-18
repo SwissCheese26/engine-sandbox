@@ -118,7 +118,8 @@ test("depreciation: older, more km and worse condition are worth less, never bel
   expect(carValue(car, 2028)).toBeLessThan(v);
   expect(carValue({ ...car, km: 250_000 }, 2026)).toBeLessThan(v);
   expect(carValue({ ...car, cond: { engine: 10, clutch: 10, tyres: 10, brakes: 10 } }, 2026)).toBeLessThan(v);
-  expect(carValue(activeCar(newCareer()), 2026)).toBe(300);
+  // the beater: a few hundred euros (old cars plateau at 12 % of the list price)
+  expect(carValue(activeCar(newCareer()), 2026)).toBeLessThan(1000);
 });
 
 test("going broke gives the side job, fuel and job pay", () => {
@@ -148,7 +149,7 @@ test("storage is validated: round trip, broken data is rejected", () => {
     f(x);
     return parseCareer(x);
   };
-  expect(bad((x) => (x.v = 2))).toBeNull();
+  expect(bad((x) => (x.v = 3))).toBeNull();
   expect(bad((x) => (x.money = "viel"))).toBeNull();
   expect(bad((x) => (x.cars[0].carId = "car-unbekannt"))).toBeNull();
   expect(bad((x) => (x.cars[0].fuelL = 999))).toBeNull();

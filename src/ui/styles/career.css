@@ -138,6 +138,11 @@
   font: inherit;
   cursor: pointer;
 }
+/* an odd last door (Autohaus) spans the row: the doors stay a closed block */
+.gdoor:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  min-height: 64px;
+}
 .gdoor:focus-visible {
   outline: none;
   box-shadow: var(--focus);
@@ -217,6 +222,16 @@
   padding: var(--space-1) 0;
   border-bottom: 1px solid var(--alu-shade);
 }
+.dealer__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+.shop__list small {
+  display: block;
+  font-size: var(--fs-12);
+}
 .shop__note {
   font-size: var(--fs-12);
 }
@@ -278,6 +293,10 @@
 }
 .talk__who--dennis {
   color: var(--ink-torque);
+}
+.talk__who--speaker,
+.talk__who--brief {
+  font-style: italic;
 }
 .talk__who--gerd {
   color: var(--ink-power);
