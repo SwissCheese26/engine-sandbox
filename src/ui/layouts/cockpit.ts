@@ -620,6 +620,13 @@ export class CockpitView implements LayoutView {
     const speedText = vehicle ? fmt(speed) : "–";
     this.put("speed", speedText);
     this.put("speed-big", speedText);
+    // Rainbow Road (#108, hidden Easter egg): rainbow speed band on the E-Tacho, its length the speed share of Vmax
+    const rainbow = st.rainbowRoad && !!this.ev && this.design === "etacho";
+    if (this.el.hasAttribute("data-rainbow") !== rainbow) this.el.toggleAttribute("data-rainbow", rainbow);
+    if (rainbow) {
+      const share = `${Math.round(Math.min(1, Math.max(0, d.state.speedKmh / Math.max(1, this.info.vmaxKmh))) * 100)}%`;
+      if (this.last.rb !== share) this.el.style.setProperty("--ck-rb", (this.last.rb = share));
+    }
     this.put("rpm", this.ev && s.ev ? fmt(Math.round(s.ev.powerKw)) : fmt(Math.round(s.rpm / 10) * 10));
     this.put("gear", vehicle ? (ds.shifting && ds.type === "manual" ? "–" : d.gearLabel()) : "–");
     if (this.last.dyno !== String(vehicle)) {

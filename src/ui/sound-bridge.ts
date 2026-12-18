@@ -2,6 +2,7 @@
 // The UI only talks to `SoundOutput`; EngineSound satisfies it structurally.
 import { EngineSound } from "../audio/engine-sound.ts";
 import { EvSound } from "../audio/ev-sound.ts";
+export { playFart } from "../audio/fart.ts";
 import { TyreRumble, type TyreRumbleInput } from "../audio/tyre-rumble.ts";
 import type { EngineConfig, EngineState, EngineSummary } from "../core/index.ts";
 

@@ -3,9 +3,10 @@
 import { BRAKE_MAX_G, EngineSimulator, EvSimulator, HYBRID_MODES, HybridSimulator, TERRAIN_LABELS, powerVmaxKmh, hybridModes, VehicleSystems, defaultInputs, evPackKwh, evRpmVmaxKmh, summarize } from "../core/index.ts";
 import { RangeEstimator, packKwhLeft, ratedLPer100 } from "./range-estimator.ts";
 import type { EvConfig, EvDriveMode, HybridConfig, HybridMode } from "../core/index.ts";
-import { EvBench } from "./ev-bench.ts";
-import { EvStatus } from "./ev-panel.ts";
+import { EvBench, toggleRainbow } from "./ev-bench.ts";
+import { EvStatus, plaidFx } from "./ev-panel.ts";
 import { ChargeDialog } from "./charge-panel.ts";
+import { playFart } from "./sound-bridge.ts";
 import { loadEvTuning, saveEvTuning } from "./ev-tuning-store.ts";
 import { tuneEv, type TunedEv } from "../data/ev-tuning.ts";
 import { nextDriveMode, rangeText } from "./layouts/ev-logic.ts";
@@ -532,6 +533,30 @@ export class App {
       this.evSim?.setSoc(hy ? hy.socMin + soc * (hy.socMax - hy.socMin) : soc);
       this.announce(`Akku auf ${Math.round(soc * 100)} % geladen.`);
     };
+    // Tesla-Spielchen (#108): Furz-Modus and Plaid streaks
+    const fart = () => playFart(this.console.muted || !getSettings().sound ? 0 : getSettings().volume);
+    this.evPanel.onFart = fart;
+    this.evPanel.onHardLaunch = plaidFx;
+    let eggKeys = "";
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        const t = e.target as HTMLElement | null;
+        const t0 = e.target as HTMLElement | null;
+        if (e.key.length === 1 && !t0?.closest("input, select, textarea")) {
+          eggKeys = (eggKeys + e.key.toLowerCase()).slice(-7);
+          if (eggKeys === "rainbow" && this.evSim) {
+            eggKeys = "";
+            this.announce(toggleRainbow() ? "Rainbow Road an. Schau auf den E-Tacho." : "Rainbow Road aus.");
+          }
+        }
+        if (this.paused || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.key !== "f" && e.key !== "F")) return;
+        if (!this.evSim || !getSettings().fartMode || t?.closest("input, select, textarea")) return;
+        e.preventDefault();
+        fart();
+      },
+      { signal: this.abort.signal },
+    );
     this.evPanel.onChargeOpen = () => {
       const sim = this.evSim;
       const ev = sim?.state.ev;
