@@ -17,7 +17,7 @@ import { toUnit } from "./units.ts";
 import { customSetup, loadOwnVehicle, saveOwnVehicle, setOwnVehicleActive, takePendingSetup, type PendingSetup } from "./sandbox-setup.ts";
 import { ShiftPad } from "./shift-pad.ts";
 import { isMyEngineId } from "./my-engines.ts";
-import type { EngineConfig, EngineState, EngineSummary } from "../core/index.ts";
+import type { EngineConfig, EngineState, EngineSummary, PartCondition } from "../core/index.ts";
 import { defaultConfig } from "../data/presets.ts";
 import { ControlPanel } from "./controls.ts";
 import { ToastStrip } from "./toasts.ts";
@@ -173,6 +173,12 @@ export class App {
   /** Career (#42): a strip under the header (race timer, start lights). */
   addToHeader(el: HTMLElement) {
     this.header.append(el);
+  }
+
+  /** Career (#42, #191): condition of the car's parts 0 … 1 acts on the physics for this drive. */
+  setCondition(c: { engine: number } & PartCondition) {
+    this.sim.setCondition(c.engine);
+    this.gearbox.drivetrain.setCondition(c);
   }
 
   /** Career (#42): bought tuning step of the Werkbank. */

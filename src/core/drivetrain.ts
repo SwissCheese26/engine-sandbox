@@ -33,7 +33,8 @@ import type { Environment } from "./environment.ts";
 import { NO_SLIP_HEAT, TYRE_HEAT, TYRE_SLIP, blowoutRollingExtra, stepTyreHeat, stepTyreSlipHeat, tyreDamageRate, tyreGripFactor, type TyreHeatClass, type TyreSlipHeat } from "./tyre-heat.ts";
 import { DEFAULT_TYRE, TYRE_TYPES, aquaplaningFactor, compoundFactor, stepTyreTemp, tyreGrip, tyreRadii, tyreRatedKmh } from "./tyres.ts";
 import type { RoadSurface, TyreSetup } from "./tyres.ts";
-import { brakeStandHoldN, drivenAxleLoadN, wheelieLimitN } from "./vehicle.ts";
+import { BRAKE_MAX_G, brakeStandHoldN, drivenAxleLoadN, wheelieLimitN } from "./vehicle.ts";
+import { brakeShare, clutchCapacityNm, stepDiscC, tyreDamageScale, tyreGripShare } from "./condition.ts";
 import { converterK, converterTorques } from "./converter.ts";
 import { GEARBOX_HYST_K, GEARBOX_THERMAL, GEARBOX_WARM_C, gearboxDragPenalty, gearboxThermalKind, gearboxWearRate, stepGearboxOil } from "./gearbox-thermal.ts";
 import { dynoSweep } from "./dyno.ts";
@@ -372,6 +373,16 @@ export interface DrivetrainState {
   tyreHotC?: number;
   tyreWear?: number;
   tyreTreadHot?: boolean;
+  /** Issue #191: lumped brake disc temperature °C and the brake effect lost to worn parts and fade 0 … 1. */
+  brakeDiscC?: number;
+  brakeLoss?: number;
+}
+
+/** Condition of the wearing parts 0 … 1 (issue #191, 1 = new). */
+export interface PartCondition {
+  clutch: number;
+  tyres: number;
+  brakes: number;
 }
 
 /** Pedal cap of the TCU protection mode at gearbox oil overtemperature (vehicle.md §8) [S]. */
@@ -480,6 +491,9 @@ export class Drivetrain {
   private tyreSetup: TyreSetup = DEFAULT_TYRE;
   private surfaceKind: RoadSurface = "dry";
   private gripFactor = 1;
+  /** Part condition (issue #191): kept over applyCar/reset, the career sets it once per drive. */
+  private cond: PartCondition = { clutch: 1, tyres: 1, brakes: 1 };
+  private discC = Number.NaN;
   private spinHold = 0;
   private tyreT = TYRE_AMBIENT_C;
   /** Tyre heat and damage (issue #144, tyre-heat.ts). */
@@ -745,6 +759,42 @@ export class Drivetrain {
    * Road surface and an extra grip factor (issue #23 hooks: wetness, snow, ice; factor e.g. for a water film).
    * μ = tyreGrip(type, surface, tyreTemp) × factor.
    */
+  /** Condition of clutch, tyres and brakes 0 … 1 (issue #191, condition.ts); missing parts stay as they are. */
+  setCondition(c: Partial<PartCondition>) {
+    for (const k of ["clutch", "tyres", "brakes"] as const) {
+      const v = c[k];
+      if (v !== undefined) this.cond[k] = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+    }
+    this.refreshTyreState();
+  }
+
+  /** Condition that acts on the physics: none with the realism level "off" (issue #191). */
+  private condOf(part: keyof PartCondition): number {
+    return this.damageLevel === "off" ? 1 : this.cond[part];
+  }
+
+  /** Clutch capacity, Nm: a worn clutch carries less than the engine's peak torque (issue #191, condition.ts). */
+  private clutchCapNm(): number {
+    const base = Math.max(250, this.summary.peakTorqueNm * 1.6);
+    const c = this.condOf("clutch");
+    return c >= 1 ? base : clutchCapacityNm(base, this.summary.peakTorqueNm, c);
+  }
+
+  /** Brake demand after worn pads and fade (issue #191): heats the lumped disc with the braking power. */
+  private brakeOut(dt: number, brake: number, vRoad: number): number {
+    const c = this.condOf("brakes");
+    const amb = this.env.ambientC;
+    if (!Number.isFinite(this.discC)) this.discC = amb;
+    const k = brakeShare(c, this.discC);
+    const v = Number.isFinite(vRoad) ? vRoad : 0;
+    const out = brake * k;
+    const m = this.vehicle.massKg;
+    this.discC = stepDiscC(this.discC, dt, out * BRAKE_MAX_G * m * 9.81 * Math.abs(v), m, v, amb, c);
+    this.st.brakeDiscC = this.discC;
+    this.st.brakeLoss = 1 - k;
+    return c >= 1 ? brake : out;
+  }
+
   setSurface(surface: RoadSurface, factor = 1) {
     this.surfaceKind = surface;
     this.gripFactor = Math.max(0, factor);
@@ -857,7 +907,7 @@ export class Drivetrain {
     const t = this.tyreSetup.type;
     const aq = this.aquaplane ? aquaplaningFactor(t, this.roadKmh, this.tyreSetup.size.widthMm) : 1;
     return tyreGrip(t, this.surfaceKind, this.treadC()) * this.gripFactor * compoundFactor(t, this.env.ambientC, this.surfaceKind) * aq
-      * tyreGripFactor(this.tyreDamageAll(), this.tyreBlown, this.tyreClass());
+      * tyreGripFactor(this.tyreDamageAll(), this.tyreBlown, this.tyreClass()) * tyreGripShare(this.condOf("tyres"));
   }
 
   /** Tread temperature for the grip: the rolling model (tyres.ts) plus the slip heat (issue #149). */
@@ -986,7 +1036,7 @@ export class Drivetrain {
     this.tyreWarnOn = this.tyreWarnOn ? T >= TYRE_HEAT.warnC - TYRE_HEAT.hystK : T >= TYRE_HEAT.warnC;
     this.treadHotOn = this.treadHotOn ? hot >= TYRE_SLIP.warnC - TYRE_HEAT.hystK : hot >= TYRE_SLIP.warnC;
     if (this.damageLevel !== "off" && !this.tyreBlown) {
-      this.tyreDmg = Math.min(this.damageLevel === "lenient" ? 0.99 : 1, this.tyreDmg + tyreDamageRate(T) * dt);
+      this.tyreDmg = Math.min(this.damageLevel === "lenient" ? 0.99 : 1, this.tyreDmg + tyreDamageRate(T) * tyreDamageScale(this.condOf("tyres")) * dt);
       if (this.damageLevel === "real" && this.tyreDamageAll() >= 1) this.tyreBlown = true;
     }
     const dmg = this.tyreDamageAll();
@@ -1560,8 +1610,8 @@ export class Drivetrain {
       // cold, viscous oil costs efficiency (issue #53, vehicle.md §8); not on the shared motorcycle sump
       efficiency: g.efficiency - (s.type === "sequential" ? 0 : gearboxDragPenalty(this.gbOilC)),
       clutch,
-      clutchCapacityNm: Math.max(250, this.summary.peakTorqueNm * 1.6),
-      brake,
+      clutchCapacityNm: this.clutchCapNm(),
+      brake: this.brakeOut(dt, brake, vRoad),
       grip: s.grip,
       ...(torqueRatio > 1 ? { torqueRatio } : {}),
       abs: a.abs,
@@ -1699,7 +1749,7 @@ export class Drivetrain {
       efficiency: ev.gearEfficiency,
       clutch: 1,
       clutchCapacityNm: 1e7,
-      brake,
+      brake: this.brakeOut(dt, brake, vRoad),
       grip: s.grip,
       abs: a.abs,
       asr: a.asr,
