@@ -13,7 +13,7 @@ test("hash maps to a screen, menu is the default", () => {
   expect(parseRoute("#sandbox?x=1")).toBe("sandbox");
   // modes that do not exist yet open the menu
   expect(parseRoute("#builder")).toBe("builder"); // Engine Builder (#72)
-  expect(parseRoute("#career")).toBe("menu");
+  expect(parseRoute("#career")).toBe("career"); // Karriere (#42)
   expect(parseRoute("#unsinn")).toBe("menu");
   expect(hrefOf("settings")).toBe("#settings");
   expect(parseRoute(hrefOf("sandbox"))).toBe("sandbox");

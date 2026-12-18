@@ -4,11 +4,12 @@ Alle sichtbaren Änderungen an der Prüfzelle, neueste zuerst. Aufbau nach [Keep
 
 _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `bun scripts/changelog.ts` ausführen._
 
-## 2026-12-12 – Rückwärtsgang für alle Fahrzeuge, aufgeräumte Bedienleiste auf dem Tablet
+## 2026-12-12 – Rückwärtsgang für alle Fahrzeuge, aufgeräumte Bedienleiste auf dem Tablet, Karriere: Kapitel 1
 
 ### Neu
 
 - Rückwärtsgang für Autos, Lkw, Busse, E-Autos und Hybride (Motorräder haben keinen). Einlegen nur im Stand: Taste R, Knopf R neben den Schaltknöpfen, beim Schaltgetriebe auch ▼ unter N, beim E-Auto und Hybrid der Wähler P R N D. Die Ganganzeige zeigt R, eine weiße R-Leuchte brennt, der Tacho zeigt das Tempo ohne Minus. E-Auto, Hybrid und Automatik fahren rückwärts höchstens 25 km/h, das Schaltgetriebe bis zum Begrenzer im R-Gang. In N rollt das Auto am Berg auch zurück. Rückwärts gefahrene Strecke zählt im Kilometerzähler und im Trip, aber nicht für 0–100 und Vmax. ([#126](https://github.com/SwissCheese26/engine-sandbox/issues/126), [#190](https://github.com/SwissCheese26/engine-sandbox/issues/190))
+- Tor 4 ist offen: die Karriere. Du erbst die Werkstatt von Onkel Heinz, seinen alten C1 mit 214 000 km und 3000 €. Gerd von nebenan hilft dir, Dennis von der Nightline-Crew lacht dich aus. In Kapitel 1 fährst du zur Tankstelle und tankst selbst (Zapfhahn halten), lieferst Ersatzteile mit Zeit- und Spritbudget aus, fährst die Freitagabend-Viertelmeile mit Startampel (Reaktion, 60 ft, ET, Trap) und forderst Dennis zum Duell, mit Wette (nie mehr als dein Geld). Wer vor Grün Gas gibt, sieht Rot und ist disqualifiziert. Preisgeld gibt es fürs Podium, dahinter höchstens das Startgeld zurück; das Duell zahlt einmal, danach geht es um die Ehre. Gewertet wird nach Index: Jedes Auto fährt gegen die Bestzeit seines eigenen Modells. Verschleiß aus der Fahrt kostet Reparatur, in der Werkstatt kaufst du Stage 1–3 mit Prüfstandslauf vorher und nachher, der Preis richtet sich nach dem Gewinn an PS. Wer pleite ist, hilft Gerd beim Sortieren, mit jedem Mal für weniger Geld. Die Karriere lässt Tank, Bordcomputer und Fahrzeug der Sandbox unangetastet. ([#42](https://github.com/SwissCheese26/engine-sandbox/issues/42), [#192](https://github.com/SwissCheese26/engine-sandbox/issues/192))
 
 ### Behoben
 
