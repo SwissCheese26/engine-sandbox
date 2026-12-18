@@ -284,3 +284,60 @@ Modell): die Mehrleistung zeigt sich vor allem über 100 km/h.
 **Bauart wechseln.** Die Untersetzung folgt der neuen Drehzahlgrenze (i ∝ n_max, `withMotorType`), eine ungeschaltete
 Vorderachse ebenso; sonst fiele die Vmax des Plaid mit Axialfluss auf ≈ 170 km/h. Untere Grenzen dafür: 1. Gang 4 : 1,
 2. Gang 3 : 1.
+
+## 7 Laden mit Ladekurve (#108)
+
+### 7.1 Ladekurve (CC/CV) und BMS
+
+Lithium-Ionen-Zellen laden in zwei Phasen: Konstantstrom (CC), bis die Zellspannung U_max erreicht, dann
+Konstantspannung (CV) mit fallendem Strom (Plett, Battery Management Systems Vol. 1, Kap. 1). Schnelllade-Autos regeln
+schon vorher ab, weil bei hohem SoC die Anode die Ionen schlechter aufnimmt (Lithium-Plating): Die gemessenen Kurven
+sind bis ≈ 20 … 50 % flach und fallen über 80 % steil. Modell: `dcPeakKw × curve(SoC)` aus gemessenen Kurven je Auto
+(§7.5), dazu die echte CV-Grenze I ≤ (U_max − U_OCV)/R aus §3.3. Der SoC wird wie beim Fahren per Coulomb-Zählung
+integriert (§3.5), die Joule-Wärme I²·R geht in den Akku (§3.4).
+
+### 7.2 Temperatur
+
+Kalte Zellen platieren beim Laden schon bei kleineren Strömen; das BMS begrenzt deshalb unter ≈ 25 °C stark. Tesla
+heizt den Akku auf dem Weg zum Supercharger vor („Vorheizen für Schnellladen“) und an der Säule mit den Antrieben
+(9 kW beim Model 3, Tesla Motors Club, siehe §3.6). Faktor [S] über der Packtemperatur: −10 °C 0,1 · 0 °C 0,2 ·
+10 °C 0,4 · 20 °C 0,7 · 30 … 55 °C 1 · 60 °C 0,5 · 65 °C 0. Unter 30 °C läuft beim DC-Laden die Antriebsheizung
+(4,5 kW je Motor, aus der Säule bezahlt). Mit „Akku vorheizen“ (§3.6) kommt der Akku warm an und lädt sofort voll.
+
+### 7.3 Ladesäulen, 400 V und 800 V
+
+| Säule | Leistung | Spannung | Strom | Preis [S] |
+|---|---|---|---|---|
+| Wallbox AC 11 kW (3 × 16 A) | 11 kW, begrenzt vom Bordlader | – | – | 0,39 €/kWh |
+| DC 50 kW | 50 kW | ≤ 500 V | 125 A | 0,59 €/kWh |
+| DC 150 kW (400-V-Klasse) | 150 kW | ≤ 500 V | 375 A | 0,65 €/kWh |
+| Supercharger V3 | 250 kW | ≤ 500 V | ≈ 631 A [S] | 0,52 €/kWh |
+| HPC 350 kW (800-V-Klasse) | 350 kW | ≤ 1000 V | 500 A | 0,69 €/kWh |
+
+Die Leistung an der Säule ist I_max × U_Akku: Ein 400-V-Auto bekommt an der 350-kW-HPC bei 500 A nur ≈ 200 kW. Ein
+Akku über der Säulenspannung (Lucid ≈ 900 V an einer 500-V-Säule) lädt nur über den Hochsetzsteller des Autos
+(Lucid „Wunderbox“, im Modell 100 kW [S]); ohne Booster gar nicht. Preise: typische Ad-hoc-Tarife Deutschland 2025
+[S]. Wirkungsgrad Säule → Akku: AC 90 %, DC 96 % [S] (ADAC-Messungen nennen 10 … 25 % AC- und ≈ 5 % DC-Verluste);
+bezahlt wird die Energie an der Säule.
+
+### 7.4 Vorspulen
+
+Die Sitzung rechnet in 1-s-Schritten; die Anzeige läuft im Zeitraffer. „Vorspulen“ rechnet dasselbe Modell bis zum
+Ziel durch und setzt Zeit, Energie, Kosten und Temperatur auf das integrierte Ergebnis.
+
+### 7.5 Daten je Auto
+
+Ziel: 10 → 80 % mit vorgeheiztem Akku (40 °C) an der passenden Säule, Toleranz ±15 % (tests/core/ev-charging.test.ts).
+
+| Auto | Spitze | Quelle Kurve und Zeit | Werk/Test | Modell |
+|---|---|---|---|---|
+| Model S LR / Plaid | 250 kW | ev-database.org Model S Plaid: 250 kW, Ø 140 kW, 30 min | 30 min | 30 min |
+| Model X Plaid | 250 kW | wie S, flachere Kurve [S] | ≈ 32 min [S] | 32 min |
+| Model Y Performance | 250 kW | Fastned/ev-database.org Model Y LR [S] | ≈ 27 min | 27 min |
+| Lucid Air Sapphire | 318 kW | evkx.net: 10 % 318 kW, 50 % 170, 80 % 112, 90 % 77; 28 min | 28 min | 28 min |
+| ID.3 Pro Performance | 100 kW | InsideEVs.de: 100 kW bis 30 %, ≈ 50 kW bei 70 … 81 % | ≈ 32 min [S] | 33 min |
+| ID.4 GTX (Gen 1) | 125 kW | VW 125 kW; ev-database.org MY24 (175 kW) 30 min | ≈ 33 min [S] | 34 min |
+
+Plug-in-Hybride laden nur AC mit dem Bordlader: Prius 5 PHEV 3,5 kW, 330e (G20) 3,7 kW, Golf 8 GTE 3,6 kW, 918 Spyder
+3,6 kW (optionaler DC-Speedcharger nicht abgebildet), SF90 ≈ 3,3 kW [S]. Taycan/e-tron GT (270 … 320 kW, 800 V) sind
+nicht in der Bibliothek; ein selbst gebautes 800-V-Auto bekommt die Standardkurve (≈ 1,5 C Spitze, [S]).

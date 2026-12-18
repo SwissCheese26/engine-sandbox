@@ -628,6 +628,20 @@ export interface EvConfig {
    * `ratio` is first gear; `secondRatio` second gear; shift up at `shiftKmh` (electric.ts, EV_SHIFT_S torque gap).
    */
   twoSpeed?: { secondRatio: number; shiftKmh: number };
+  /** Charging from the grid (#108, charging.ts): DC peak, curve shape, on-board AC charger. Default from the pack. */
+  charging?: EvChargeSpec;
+}
+
+/** Charging hardware and BMS curve of a car (#108, docs/research/electric.md §7). */
+export interface EvChargeSpec {
+  /** Peak DC charge power the BMS allows, kW (0 = no DC socket). */
+  dcPeakKw: number;
+  /** Share of dcPeakKw over the SoC, [soc 0 … 1, share 0 … 1] points (CC/CV taper), linear in between. */
+  curve: readonly (readonly [number, number])[];
+  /** On-board AC charger, kW. */
+  acKw: number;
+  /** DC-DC booster for chargers below the pack voltage (800 V car at a 400 V charger), kW; 0/undefined = none. */
+  boostKw?: number;
 }
 
 export type EvDriveMode = "chill" | "sport" | "plaid" | "drag";

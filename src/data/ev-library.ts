@@ -12,7 +12,7 @@
  * Simulation mass = kerb weight incl. 75 kg driver (EU), as in vehicle-library.ts.
  */
 import { withTyre } from "../core/index.ts";
-import type { CarSetup, EvBatteryConfig, EvConfig, EvMotorConfig, TyreSetup, VehicleParams } from "../core/index.ts";
+import type { CarSetup, EvBatteryConfig, EvChargeSpec, EvConfig, EvMotorConfig, TyreSetup, VehicleParams } from "../core/index.ts";
 import type { LibraryCar } from "./vehicle-library.ts";
 
 export const DRIVER_KG = 75;
@@ -166,3 +166,27 @@ export const EV_LIBRARY: LibraryCar[] = [
     source: "ADAC-Autokatalog VW ID.4 GTX 4MOTION (07/21–10/23): 220 kW (hinten 150 kW/310 Nm PSM, vorn 80 kW/162 Nm ASM), 460 Nm, 6,3 s, 180 km/h, 2239 kg EU, 82/77 kWh, 235/50 R20 + 255/45 R20",
   },
 ];
+
+/**
+ * Charging (#108, docs/research/electric.md §7.5): DC peak, BMS curve (share of the peak over SoC) and AC charger.
+ * Curves follow published measurements (evkx.net, InsideEVs, ev-database.org); the exact shape is [S]. 10 → 80 %
+ * targets (preconditioned pack, best charger) are in `chargeFactory` and tests/core/ev-charging.test.ts.
+ */
+export const EV_CHARGING: Record<string, EvChargeSpec & { chargeFactory: { min10to80: number; source: string } }> = {
+  // Model S/X 2021+: 250 kW V3, ≈ 140 kW Ø 10–80 %, 30 min (ev-database.org Model S Plaid); 11 kW AC
+  "ev-tesla-model-s-lr": { dcPeakKw: 250, acKw: 11, curve: [[0, 0.9], [0.05, 1], [0.2, 1], [0.35, 0.78], [0.5, 0.59], [0.6, 0.49], [0.7, 0.38], [0.8, 0.28], [0.9, 0.16], [1, 0.04]], chargeFactory: { min10to80: 30, source: "ev-database.org (Model S 2021+, 250 kW, 10–80 % 30 min) [S für LR]" } },
+  "ev-tesla-model-s-plaid": { dcPeakKw: 250, acKw: 11, curve: [[0, 0.9], [0.05, 1], [0.2, 1], [0.35, 0.78], [0.5, 0.59], [0.6, 0.49], [0.7, 0.38], [0.8, 0.28], [0.9, 0.16], [1, 0.04]], chargeFactory: { min10to80: 30, source: "ev-database.org Model S Plaid: 250 kW, Ø 140 kW, 10–80 % 30 min" } },
+  "ev-tesla-model-x-plaid": { dcPeakKw: 250, acKw: 11, curve: [[0, 0.9], [0.05, 1], [0.18, 1], [0.35, 0.71], [0.5, 0.54], [0.6, 0.45], [0.7, 0.34], [0.8, 0.26], [0.9, 0.15], [1, 0.04]], chargeFactory: { min10to80: 32, source: "wie Model S Plaid, schwerer, flachere Kurve [S]" } },
+  // Model Y (≈ 79 kWh net, 400 V): V3 peak 250 kW only at low SoC, ≈ 27 min 10–80 % [S]
+  "ev-tesla-model-y-performance": { dcPeakKw: 250, acKw: 11, curve: [[0, 0.95], [0.05, 1], [0.15, 1], [0.3, 0.76], [0.5, 0.52], [0.6, 0.44], [0.7, 0.35], [0.8, 0.27], [0.9, 0.15], [1, 0.04]], chargeFactory: { min10to80: 27, source: "Tesla V3 250 kW; 10–80 % ≈ 27 min (Fastned/ev-database.org Model Y LR) [S]" } },
+  // Lucid Air Sapphire: 924 V class, 300 kW; evkx.net curve 10 %: 318 kW … 50 %: 170 … 80 %: 112 … 90 %: 77 kW, 28 min
+  "ev-lucid-air-sapphire": { dcPeakKw: 318, acKw: 19.2, boostKw: 100, curve: [[0, 0.9], [0.1, 1], [0.2, 0.91], [0.3, 0.79], [0.4, 0.65], [0.5, 0.53], [0.6, 0.42], [0.7, 0.44], [0.8, 0.35], [0.9, 0.24], [1, 0.05]], chargeFactory: { min10to80: 28, source: "evkx.net Lucid Air Sapphire: 300 kW, 10–80 % 28 min; Booster an 400-V-Säulen (Wunderbox) [S]" } },
+  // ID.3 Pro Performance (58 kWh net): 100 kW to ≈ 30 %, ≈ 50 kW at 70–81 %, 25 kW at 94 % (InsideEVs ladekurve)
+  "ev-vw-id3-pro-performance": { dcPeakKw: 100, acKw: 11, curve: [[0, 0.9], [0.05, 1], [0.3, 1], [0.5, 0.88], [0.7, 0.58], [0.81, 0.56], [0.9, 0.41], [0.94, 0.29], [1, 0.05]], chargeFactory: { min10to80: 32, source: "InsideEVs.de ID.3 Pro Ladekurve (100 kW bis 30 %, Ø 70 kW 20–80 %) [S für 10–80 %]" } },
+  // ID.4 GTX (77 kWh net, 2021–23): 125 kW, later 135 kW; ≈ 33 min 10–80 % [S]
+  "ev-vw-id4-gtx": { dcPeakKw: 125, acKw: 11, curve: [[0, 0.9], [0.05, 1], [0.35, 1], [0.5, 0.9], [0.6, 0.77], [0.7, 0.66], [0.8, 0.55], [0.9, 0.33], [1, 0.05]], chargeFactory: { min10to80: 33, source: "VW 125 kW (ab SW 3.0 135 kW); ev-database.org MY24 175 kW 30 min, daher Gen 1 ≈ 33 min [S]" } },
+};
+for (const car of EV_LIBRARY) {
+  const c = EV_CHARGING[car.id];
+  if (c && car.setup.ev) car.setup.ev.charging = { dcPeakKw: c.dcPeakKw, curve: c.curve, acKw: c.acKw, ...(c.boostKw ? { boostKw: c.boostKw } : {}) };
+}
