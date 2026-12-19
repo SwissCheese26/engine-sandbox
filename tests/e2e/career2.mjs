@@ -115,7 +115,10 @@ export async function careerTwoChecks({ browser, base, outDir, failures, errors,
     await talk(page);
     if (!(await career(page)).done.includes("hill2")) fail("Bergrennen-Training nicht als erledigt gespeichert");
 
-    // chapter 3: the efficiency challenge (save moved on: Dennis beaten on the hill)
+    // chapter 3: the efficiency challenge (save moved on: Dennis beaten on the hill); the career is left first and
+    // the page reloaded, so nothing in memory writes over the moved-on save
+    await page.goto(base + "#menu");
+    await page.waitForTimeout(500);
     await page.evaluate(() => {
       const c = JSON.parse(localStorage.getItem("pruefzelle.career"));
       c.chapter = 3;
@@ -123,8 +126,9 @@ export async function careerTwoChecks({ browser, base, outDir, failures, errors,
       c.money = Math.max(c.money, 500);
       localStorage.setItem("pruefzelle.career", JSON.stringify(c));
     });
-    await page.goto(base + "#menu");
     await page.goto(base + "#career");
+    await page.reload();
+    await page.waitForSelector(".chapter h3");
     if (!/Kapitel 3/.test(await page.textContent(".chapter h3"))) fail("Werkstatt zeigt nicht Kapitel 3");
     await page.click("[data-act=races]");
     await page.click("[data-ev=eco3]");
