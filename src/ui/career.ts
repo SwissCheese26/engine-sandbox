@@ -1,11 +1,11 @@
 // Karriere (#42, v1): the garage hub (car in the middle, doors to Rennen, Werkstatt, Tankstelle, Jobs), chapter 1 of
 // the story as short dialogue scenes, and every money action as a drive: the App runs in race mode (App.race), the
 // timing and opponents come from src/data/career-race.ts, the economy from src/data/career.ts.
-import type { Terrain } from "../core/index.ts";
+import type { EvConfig, Terrain } from "../core/index.ts";
 import {
-  CHAPTER1, EVENTS, JOB1, PARTS, PART_LABEL, SCENES, STATION_M, STOP_WINDOW, WHO, activeCar, atStop, carValue, chapterGoals,
+  CAREER_AMBIENT_C, CHAPTER1, EVENTS, packTempOf, JOB1, PARTS, PART_LABEL, SCENES, STATION_M, STOP_WINDOW, WHO, activeCar, atStop, carValue, chapterGoals,
   eventOpen, fuelCost, jobPay, libOf, loadCareer, newCareer, openObjectives, partPrice, prizeFor, repairAllCost, repairCost, saveCareer,
-  maxBet, purseOf, settleSideJobs, sideJobAvailable, sideJobPay, stagePrice, stagePs, wearAfterRun, type CareerState, type Part, type RaceEvent, type RunWear, type Scene,
+  maxBet, purseOf, settleSideJobs, sideJobAvailable, sideJobPay, stagePrice, stagePs, wearAfterRun, type CareerCar, type CareerState, type Part, type RaceEvent, type RunWear, type Scene,
 } from "../data/career.ts";
 import {
   DragTimer, QUARTER_M, ROLLOUT_M, VMAX_DIST_M, cachedBotRun, dragScore, indexOf, opponentEntries, opponentsFor, rank, vmaxScore,
@@ -15,6 +15,7 @@ import { libraryConfig } from "../data/engine-library.ts";
 import { STAGE_LABELS, type TuningStage } from "../data/tuning.ts";
 import { mountApp, type App } from "./app.ts";
 import { fmt } from "./format.ts";
+import { ChargePanel } from "./charge-panel.ts";
 import { setPendingSetup } from "./sandbox-setup.ts";
 import { getSettings } from "./settings.ts";
 import { sandboxSnapshot } from "./career-storage.ts";
@@ -537,6 +538,9 @@ export class CareerScreen {
     const c = this.c!;
     const car = activeCar(c);
     const lib = libOf(car);
+    // electric car or plug-in hybrid (#108): the Ladesäule instead of the pump
+    const ev = lib.setup.ev;
+    if (ev && (!lib.setup.hybrid || lib.setup.hybrid.plugIn) && !lib.engineId) return this.chargeStation(car, ev);
     const cap = lib.setup.tankL ?? 50;
     const fuel = libraryConfig(lib.engineId).fuel === "diesel" ? "diesel" : "petrol";
     const price = getSettings().fuelPrice[fuel];
@@ -592,6 +596,24 @@ export class CareerScreen {
       else if (!this.c!.done.includes("tank1")) this.scene({ id: "half", lines: [["gerd", "Halb voll ist halb leer. Für die Saison brauchst du einen vollen Tank."]] }, () => this.hub());
       else this.hub();
     });
+  }
+
+  /** Ladesäule (#108): the sandbox's charging session (charge-panel.ts), paid from the career money. */
+  private chargeStation(car: CareerCar, ev: EvConfig) {
+    const c = this.c!;
+    this.show(`<section class="plate pump"><h2>Ladesäule</h2><p class="pump__kind">Ladekurve wie im echten Auto: Ab 80 % wird es zäh.</p><div data-slot="charge"></div></section>`, "pump");
+    const panel = new ChargePanel({ ev, soc: car.soc ?? 0.2, tempC: packTempOf(car), ambientC: CAREER_AMBIENT_C, budgetEur: Math.max(0, c.money) });
+    this.body.querySelector("[data-slot=charge]")!.append(panel.el);
+    requestAnimationFrame(() => panel.redraw());
+    panel.onDone = (s) => {
+      if (s) {
+        car.soc = s.soc;
+        car.batteryC = s.tempC;
+        this.pay(-Math.round(s.costEur * 100) / 100);
+      }
+      if ((car.soc ?? 0) >= 0.8) this.complete("tank1", () => this.hub());
+      else this.hub();
+    };
   }
 
   private jobResult(o: DriveOutcome, wearCost: number) {

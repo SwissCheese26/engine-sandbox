@@ -149,10 +149,12 @@ export class SettingsScreen {
           <fieldset class="office__choice">
             <legend>Ton</legend>
             <label><input type="checkbox" data-set="sound" /> <span><b>Motorklang an</b>: startet mit dem ersten Tippen oder Tastendruck in der Sandbox.</span></label>
+            <label><input type="checkbox" data-set="fartMode" /> <span><b>Furz-Modus</b> (Elektroauto): Taste F oder der Knopf bei den Fahrmodi macht ein albernes Geräusch. Ein Spaß wie bei Tesla.</span></label>
           </fieldset>
           <fieldset class="office__choice">
             <legend>Effekte</legend>
-            <label><input type="checkbox" data-set="effects" /> <span><b>Effekte (Rauch/Dampf)</b>: ein Hauch Reifenqualm bei durchdrehenden oder blockierenden Rädern, Dampf bei überhitztem Motor.</span></label>
+            <label><input type="checkbox" data-set="effects" /> <span><b>Effekte (Rauch/Dampf)</b>: ein Hauch Reifenqualm bei durchdrehenden oder blockierenden Rädern, Dampf bei überhitztem Motor. Im Elektroauto dazu kurz Tempo-Streifen beim harten Start (nicht bei „Bewegung reduzieren“).</span></label>
+            <label data-row="rainbow" hidden><input type="checkbox" data-set="rainbowRoad" /> <span><b>Rainbow Road</b>: Regenbogen-Tempoband im E-Tacho. Gefunden!</span></label>
           </fieldset>
         </section>
         <section class="plate office__plate" aria-labelledby="set-sim">
@@ -283,7 +285,7 @@ export class SettingsScreen {
     radio("realism", "realism", (v) => (v === "lenient" || v === "off" ? v : "real"));
     radio("limithints", "limitHints", (v) => (v === "toast" ? "toast" : "off"));
     el.querySelectorAll<HTMLInputElement>("input[data-set]").forEach((c) =>
-      c.addEventListener("change", () => setSettings({ [c.dataset.set as "startWarm" | "autoMeasure" | "wakeLock" | "sound" | "autoHold" | "sandboxIntro" | "effects"]: c.checked })),
+      c.addEventListener("change", () => setSettings({ [c.dataset.set as "startWarm" | "autoMeasure" | "wakeLock" | "sound" | "autoHold" | "sandboxIntro" | "effects" | "fartMode" | "rainbowRoad"]: c.checked })),
     );
     el.querySelectorAll<HTMLInputElement>("input[data-price]").forEach((inp) =>
       inp.addEventListener("change", () => {
@@ -375,7 +377,10 @@ export class SettingsScreen {
     check("vibration", s.vibration);
     check("realism", s.realism);
     check("limithints", s.limitHints);
-    this.el.querySelectorAll<HTMLInputElement>("input[data-set]").forEach((c) => (c.checked = s[c.dataset.set as "startWarm" | "autoMeasure" | "wakeLock" | "sound" | "autoHold" | "sandboxIntro" | "effects"]));
+    this.el.querySelectorAll<HTMLInputElement>("input[data-set]").forEach((c) => (c.checked = s[c.dataset.set as "startWarm" | "autoMeasure" | "wakeLock" | "sound" | "autoHold" | "sandboxIntro" | "effects" | "fartMode" | "rainbowRoad"]));
+    // hidden Easter egg (#108): the row shows once Rainbow Road was found, and stays while this screen is open
+    const rb = this.el.querySelector<HTMLElement>("[data-row=rainbow]")!;
+    rb.hidden = rb.hidden && !s.rainbowRoad;
     this.el.querySelectorAll<HTMLInputElement>("input[data-price]").forEach((inp) => (inp.value = s.fuelPrice[inp.dataset.price as "diesel" | "petrol"].toFixed(2)));
     const nav = globalThis.navigator as { wakeLock?: unknown; vibrate?: unknown } | undefined;
     const missing = [!nav?.wakeLock && "Bildschirm wach halten", typeof nav?.vibrate !== "function" && "Vibration"].filter(Boolean);

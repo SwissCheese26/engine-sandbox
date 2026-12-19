@@ -4,7 +4,7 @@
 import { DRIVE_MODES, DRIVE_MODE_IDS, HYBRID_MODES, hybridModes } from "../core/index.ts";
 import type { EngineState, EvDriveMode, EvState, HybridConfig, HybridMode } from "../core/index.ts";
 import { fmt } from "./format.ts";
-import { prefs } from "./settings.ts";
+import { getSettings, prefs } from "./settings.ts";
 import { toUnit } from "./units.ts";
 import { consumptionLine, driveConsumption, rangeText, socText } from "./layouts/ev-logic.ts";
 
@@ -29,6 +29,8 @@ export class EvStatus {
   private hybrid: Readonly<HybridConfig> | null = null;
   /** Set by the app: charge the battery to this state of charge. */
   onCharge: (soc: number) => void = () => {};
+  /** Set by the app: open the charging session (#108). */
+  onChargeOpen: () => void = () => {};
   /** "Akku vorheizen" (#145): button, its state and the pack temperature when it started. */
   private preBtn!: HTMLButtonElement;
   precondition = false;
@@ -39,6 +41,14 @@ export class EvStatus {
   /** Set by the app: preconditioning switched on or off; "Vorspulen" pressed. */
   onPrecondition: (on: boolean) => void = () => {};
   onFastForward: () => void = () => {};
+  /** Tesla-Spielchen (#108): "Pupsen" pressed (Furz-Modus on); a hard launch (Plaid streaks, see plaidFx). */
+  onFart: () => void = () => {};
+  onHardLaunch: (g: number) => void = () => {};
+  private fartBtn!: HTMLButtonElement;
+  private cheetah!: HTMLElement;
+  private lastV = 0;
+  private lastT = 0;
+  private launchT = -1e9;
 
   constructor() {
     const m = document.createElement("div");
@@ -47,11 +57,16 @@ export class EvStatus {
     m.innerHTML = `<span class="evmode__label" id="evmode-l">Fahrmodus</span>
       <div class="evmode__opts" role="radiogroup" aria-labelledby="evmode-l"></div>
       <div class="evmode__opts"><button type="button" class="btn btn--small evmode__pre" data-control="ev-precondition" aria-pressed="false" title="Heizt den Akku mit Strom aus dem Akku auf seine Bestleistungstemperatur. Dauert je nach Außentemperatur 20 … 45 Minuten.">Akku vorheizen</button>
-        <button type="button" class="btn btn--small" data-control="ev-fast-forward" hidden title="Springt ans Ende des Vorheizens: Akku warm, Ladung um die verbrauchte Energie gesunken.">Vorspulen</button></div>`;
+        <button type="button" class="btn btn--small" data-control="ev-fast-forward" hidden title="Springt ans Ende des Vorheizens: Akku warm, Ladung um die verbrauchte Energie gesunken.">Vorspulen</button>
+        <button type="button" class="btn btn--small" data-control="ev-fart" hidden title="Furz-Modus (Einstellungen): Taste F">Pupsen</button></div>
+      <p class="evmode__cheetah" data-o="cheetah" hidden role="status"><b>Cheetah-Stance</b>: Front abgesenkt für den Start. Nur Anzeige, das Fahrwerk im Modell bleibt gleich.</p>`;
     this.modeEl = m;
     this.preBtn = m.querySelector<HTMLButtonElement>(".evmode__pre")!;
     this.ffBtn = m.querySelector<HTMLButtonElement>("[data-control=ev-fast-forward]")!;
     this.ffBtn.addEventListener("click", () => this.onFastForward());
+    this.fartBtn = m.querySelector<HTMLButtonElement>("[data-control=ev-fart]")!;
+    this.fartBtn.addEventListener("click", () => this.onFart());
+    this.cheetah = m.querySelector<HTMLElement>("[data-o=cheetah]")!;
     this.preBtn.addEventListener("click", () => {
       this.precondition = !this.precondition;
       this.preFromC = Number.NaN;
@@ -69,10 +84,12 @@ export class EvStatus {
     const charge = document.createElement("div");
     charge.className = "gearbox__ev gearbox__charge";
     charge.hidden = true;
-    charge.innerHTML = `<dt>Laden auf</dt><dd>${[[0.9, "90 %"], [1, "100 %"], [0.1, "10 %"]].map(([soc, l]) => `<button type="button" class="btn btn--small" data-control="charge-${Math.round(Number(soc) * 100)}" data-soc="${soc}"${soc === 0.1 ? ' title="Zum Testen: Akku fast leer"' : ""}>${l}</button>`).join("")}</dd>`;
+    // #108: a charging session with the real curve (charge-panel.ts); "10 %" stays as a quick test button
+    charge.innerHTML = `<dt>Laden</dt><dd><button type="button" class="btn btn--small" data-control="charge-open" aria-haspopup="dialog" title="Ladesäule wählen, Ladekurve live, Zeit und Kosten">An die Säule …</button><button type="button" class="btn btn--small" data-control="charge-10" data-soc="0.1" title="Zum Testen: Akku fast leer">10 %</button></dd>`;
     this.chargeBtns = [...charge.querySelectorAll<HTMLButtonElement>("button")];
     this.chargeRow = charge;
-    for (const b of this.chargeBtns) b.addEventListener("click", () => this.onCharge(Number(b.dataset.soc)));
+    charge.querySelector("[data-control=charge-10]")!.addEventListener("click", () => this.onCharge(0.1));
+    charge.querySelector("[data-control=charge-open]")!.addEventListener("click", () => this.onChargeOpen());
     this.rows = [
       row("Ladezustand", "soc"),
       charge,
@@ -165,6 +182,25 @@ export class EvStatus {
     this.put("pre", precondText(ev, this.preFromC, u.temp) + (ev.precondReady && this.skippedMin > 0 ? ` · ${this.skippedMin} min vorgespult` : ""));
     const moving = speedKmh > 0.5;
     for (const b of this.chargeBtns) b.disabled = moving;
+    const st = getSettings();
+    this.fartBtn.hidden = !st.fartMode;
+    // Cheetah stance (#108): drag mode, standing, ready – a visual note only
+    this.cheetah.hidden = !(ev.driveMode === "drag" && ev.ready && speedKmh < 1);
+    // hard launch: > 0.6 g below 150 km/h (acceleration from the speed change between frames)
+    const now = performance.now();
+    const dt = (now - this.lastT) / 1000;
+    if (dt > 0.03 && dt < 0.5) {
+      const a = ((speedKmh - this.lastV) / 3.6) / dt;
+      // only really hard launches (review #197): above 0.8 g; strength grows to 1.4 g
+      if (a > 0.8 * G && speedKmh < 150 && now - this.launchT > 1500) {
+        this.launchT = now;
+        this.onHardLaunch(a / G);
+      }
+    }
+    if (dt > 0.03 || dt < 0) {
+      this.lastT = now;
+      this.lastV = speedKmh;
+    }
   }
 }
 
@@ -188,4 +224,33 @@ export function flowText(hy: NonNullable<EngineState["hybrid"]>): string {
   if (hy.batteryKw > 0.5) parts.push("Akku → E-Motor");
   if (hy.batteryKw < -0.5 && hy.wheelKw < -0.5) parts.push("Räder → Akku");
   return parts.length ? parts.join(" · ") : "–";
+}
+
+const G = 9.81;
+
+/** Streak strength 0 … 1 for a launch of `g` (0.8 g → 0, 1.4 g and more → 1). */
+export function plaidStrength(g: number): number {
+  return clamp01((g - 0.8) / 0.6);
+}
+
+/**
+ * Plaid/Ludicrous streaks (#108): a brief speed-streak overlay whose strength and length follow the acceleration; only
+ * with "Effekte" on and without reduced motion.
+ */
+export function plaidFx(g: number): void {
+  const k = plaidStrength(g);
+  if (k <= 0) return;
+  if (!getSettings().effects || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  let el = document.querySelector<HTMLElement>(".plaid-fx");
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "plaid-fx";
+    el.setAttribute("aria-hidden", "true");
+    document.body.append(el);
+  }
+  el.classList.remove("is-on");
+  el.style.setProperty("--plaid-k", (0.35 + 0.65 * k).toFixed(2));
+  el.style.setProperty("--plaid-s", `${(0.45 + 0.45 * k).toFixed(2)}s`);
+  void el.offsetWidth;
+  el.classList.add("is-on");
 }

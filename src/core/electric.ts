@@ -178,11 +178,20 @@ export class EvSimulator {
     if (keepCharge && soc !== undefined) this.bat.soc = soc;
   }
 
-  /** State of charge 0 … 1 (and the value reset() returns to). */
-  setSoc(soc: number) {
+  /**
+   * State of charge 0 … 1 (and the value reset() returns to). `tempC`: pack temperature after a charging session
+   * (#108, electric.md §7.4); it survives the first step, which otherwise sets the pack to the ambient temperature.
+   */
+  setSoc(soc: number, tempC?: number) {
     this.startSoc = clamp(soc, 0, 1);
     this.bat.soc = this.startSoc;
+    if (tempC !== undefined && Number.isFinite(tempC)) {
+      this.bat.tempC = clamp(tempC, -40, 80);
+      this.packTempSet = true;
+    }
   }
+  /** setSoc gave a pack temperature before the first step (the warm/ambient start then leaves the pack alone). */
+  private packTempSet = false;
 
   /** Pack heater power of this car, kW: one lossy drive unit per motor (#145). */
   heaterMaxKw(): number {
@@ -233,6 +242,7 @@ export class EvSimulator {
     this.shiftT = 0;
     this.geared = this.ev;
     this.initialised = false;
+    this.packTempSet = false;
     this.energy = this.regen = this.tripKm = this.tripKwh = 0;
     this.holdI = 0;
     this.heaterKw = 0;
@@ -268,7 +278,7 @@ export class EvSimulator {
     if (!this.initialised) {
       // "warm start": battery and motors at operating temperature (preconditioned 30 °C)
       const t0 = input.startWarm ? Math.max(ambientC, 30) : ambientC;
-      this.bat.tempC = t0;
+      if (!this.packTempSet) this.bat.tempC = t0;
       this.motorC = ev.motors.map(() => t0);
       this.initialised = true;
     }

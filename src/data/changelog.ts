@@ -20,6 +20,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-18",
+    title: "E-Auto: Laden mit echter Ladekurve, Tesla-Spielchen",
+    items: [
+      { kind: "neu", text: "E-Autos und Plug-in-Hybride laden jetzt an der Säule statt sofort: „An die Säule …“ öffnet eine Ladesitzung mit Wallbox 11 kW, DC 50/150 kW, Supercharger V3 oder HPC 350 kW. Die Ladekurve entspricht dem echten Auto: viel Leistung bei leerem Akku, ab 80 % wird es zäh. Ein kalter Akku lädt langsam (Tipp: vorher „Akku vorheizen“), und ein 400-V-Auto bekommt an der 800-V-Säule nicht die volle Leistung. Du siehst die Kurve live, die Zeit bis 80 %, kWh und Kosten. „Vorspulen“ springt mit der echten Zeit und Energie ans Ziel. Ein Plaid braucht am V3 von 10 auf 80 % etwa 30 Minuten.", refs: [108, 197] },
+      { kind: "neu", text: "In der Karriere wird die Tankstelle für E-Autos zur Ladesäule, bezahlt aus deiner Kasse.", refs: [108, 197] },
+      { kind: "neu", text: "Tesla-Spielchen: Der Furz-Modus (in den Einstellungen unter Ton, Taste F) ist da. Im Drag-Modus zeigt der Tacho die „Cheetah-Stance“, bei hartem Start gibt es kurz Tempo-Streifen (abschaltbar über „Effekte“). Und im E-Tuner versteckt sich etwas, das den E-Tacho bunt macht.", refs: [108, 197] },
+    ],
+  },
+  {
     date: "2026-12-12",
     title: "Rückwärtsgang für alle Fahrzeuge, aufgeräumte Bedienleiste auf dem Tablet, Karriere: Kapitel 1",
     items: [

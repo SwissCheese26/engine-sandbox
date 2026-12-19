@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import {
   BEATER_ID, CAREER_KEY, EVENTS, START_MONEY, activeCar, maxBet, purseOf, settleSideJobs, sideJobPay, stagePrice, stagePs, atStop, carValue, fuelCost, jobPay, libOf, loadCareer, newCareer, openObjectives,
-  parseCareer, partPrice, prizeFor, repairAllCost, repairCost, saveCareer, sideJobAvailable, wearAfterRun,
+  CAREER_AMBIENT_C, packTempOf, parseCareer, partPrice, prizeFor, repairAllCost, repairCost, saveCareer, sideJobAvailable, wearAfterRun,
 } from "../../src/data/career.ts";
 import { DragTimer, QUARTER_M, SIXTY_FT_M, ROLLOUT_M, TRAP_M, botRun, dragScore, opponentEntries, opponentsFor, rank, vmaxScore } from "../../src/data/career-race.ts";
 import { libraryCar } from "../../src/data/vehicle-library.ts";
@@ -224,4 +224,24 @@ test("the C1 on the quarter mile and the Vmax straight (same core as the player)
   const v = botRun(c1.setup, c1.engineId, { distM: 3000 });
   expect(v.vmaxKmh).toBeGreaterThan(140);
   expect(v.vmaxKmh).toBeLessThan(185);
+});
+
+// #108: an electric career car keeps its state of charge; a broken value rejects the save
+test("career car SoC round-trips and is validated", () => {
+  const c = newCareer();
+  c.cars[0]!.soc = 0.42;
+  expect(parseCareer(JSON.parse(JSON.stringify(c)))!.cars[0]!.soc).toBe(0.42);
+  (c.cars[0] as { soc: number }).soc = 3;
+  expect(parseCareer(JSON.parse(JSON.stringify(c)))).toBeNull();
+});
+
+test("career car pack temperature round-trips and starts the charging session (#108, review #197)", () => {
+  const c = newCareer();
+  expect(packTempOf(c.cars[0]!)).toBe(CAREER_AMBIENT_C);
+  c.cars[0]!.batteryC = 41.5;
+  const back = parseCareer(JSON.parse(JSON.stringify(c)))!;
+  expect(back.cars[0]!.batteryC).toBe(41.5);
+  expect(packTempOf(back.cars[0]!)).toBe(41.5);
+  (c.cars[0] as { batteryC: number }).batteryC = 500;
+  expect(parseCareer(JSON.parse(JSON.stringify(c)))).toBeNull();
 });

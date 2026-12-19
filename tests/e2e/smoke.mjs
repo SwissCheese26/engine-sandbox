@@ -20,6 +20,7 @@ import { builderChecks } from "./builder.mjs";
 import { carDesignChecks } from "./car-designs.mjs";
 import { cockpitWidthChecks } from "./cockpit-width.mjs";
 import { evChecks } from "./ev.mjs";
+import { evChargingChecks } from "./ev-charging.mjs";
 import { rangeChecks } from "./range.mjs";
 import { resumeSetupChecks } from "./resume-setup.mjs";
 import { smokeFxChecks } from "./smoke-fx.mjs";
@@ -1190,6 +1191,8 @@ try {
   if (!skipped) await photoDesignChecks({ browser, base, outDir, failures, errors });
   // Karriere (#42): beater, drag race to the result, bet, repair and tuning at 390 and 360 px (tests/e2e/career.mjs)
   for (const [label, viewport, design] of [["mobile", { width: 390, height: 844 }], ["small", { width: 360, height: 740 }, "race"]]) if (!skipped) await careerChecks({ browser, base, outDir, failures, errors, label, viewport, design });
+  // #108: charging session and Tesla extras at desktop, tablet, 390 and 360 px (tests/e2e/ev-charging.mjs)
+  for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["tablet", { width: 820, height: 1180 }], ["mobile", { width: 390, height: 844 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await evChargingChecks({ browser, base, outDir, failures, errors, label, viewport });
   // #193: tablets in portrait and landscape get the touch control bar (tests/e2e/tablet.mjs)
   if (!skipped) await tabletChecks({ browser, base, outDir, failures, errors });
 } catch (e) {
