@@ -103,3 +103,14 @@ test("worn tyres grip less and take carcass damage faster", () => {
   expect(mk(0.25)).toBeLessThan(mk(1));
   expect(tyreDamageScale(0.25)).toBeGreaterThan(3);
 });
+
+test("a worn engine still starts cold and idles (the idle control makes up the leak)", () => {
+  const sim = new EngineSimulator(libraryConfig(c1.engineId));
+  sim.setCondition(0.3);
+  const inp = { ...defaultInputs(), ignition: true, starter: true, startWarm: false };
+  for (let i = 0; i < 60; i++) sim.step(1 / 60, inp);
+  inp.starter = false;
+  for (let i = 0; i < 600; i++) sim.step(1 / 60, inp);
+  expect(sim.state.running).toBe(true);
+  expect(sim.state.rpm).toBeGreaterThan(600);
+});

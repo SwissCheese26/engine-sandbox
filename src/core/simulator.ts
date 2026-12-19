@@ -315,7 +315,9 @@ export class EngineSimulator {
     let out: CycleOut | null = this.lastOut;
     let brake = 0;
     let tOutSum = 0;
-    const lossShare = input.damage === "off" ? 0 : compressionLoss(this.condition);
+    // the idle controller makes up the worn engine's loss off the pedal (closed-loop idle speed, Bosch Gasoline
+    // Engine Management) [S]; shortcut: faded in over the first 30 % pedal, upgrade if idle control models the leak
+    const lossShare = input.damage === "off" ? 0 : compressionLoss(this.condition) * clamp(fin(input.pedal, 0) / 0.3, 0, 1);
     const nmPerBar = (displacementLiters(cfg) * 1e-3 * 1e5) / (4 * Math.PI);
     let fuelSum = 0;
     let airSum = 0;
