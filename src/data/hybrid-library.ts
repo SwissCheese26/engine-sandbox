@@ -132,3 +132,19 @@ export const HYBRID_LIBRARY: LibraryCar[] = [
     source: "Ferrari Pressemappe SF90 Stradale (2019): Systemleistung 735 kW/1000 PS, V8 574 kW, drei E-Motoren 162 kW, 0–100 km/h 2,5 s, 0–200 km/h 6,7 s, 340 km/h, elektrisch 135 km/h, Trockengewicht 1570 kg, 7,9 kWh, 68 l",
   },
 ];
+
+/**
+ * Plug-in charging (#108, electric.md §7.5): on-board AC charger only, no DC socket on these models (EU). [S] where
+ * the source gives a range. Full hybrids (Prius 4, Yaris) have no plug.
+ */
+export const PHEV_AC_KW: Record<string, number> = {
+  "hy-toyota-prius-5-phev": 3.5, // Toyota EU: 3,5 kW AC (Typ 2)
+  "hy-bmw-330e-g20": 3.7, // BMW G20 330e bis 2022: 3,7 kW AC
+  "hy-vw-golf-8-gte": 3.6, // VW Golf 8 GTE: 3,6 kW AC
+  "hy-porsche-918-spyder": 3.6, // Porsche 918: 3,6 kW AC (Speedcharger-DC optional, hier nicht abgebildet) [S]
+  "hy-ferrari-sf90": 3.3, // Ferrari SF90: ≈ 3,3 kW AC [S]
+};
+for (const car of HYBRID_LIBRARY) {
+  const ac = PHEV_AC_KW[car.id];
+  if (ac && car.setup.ev) car.setup.ev.charging = { dcPeakKw: 0, acKw: ac, curve: [[0, 1], [0.9, 1], [1, 0.3]] };
+}

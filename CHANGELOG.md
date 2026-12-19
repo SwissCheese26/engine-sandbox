@@ -16,6 +16,14 @@ _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `
 
 - Verschleiß wirkt jetzt in der Fahrphysik: Ein müder Motor zieht schwächer, eine verschlissene Kupplung rutscht unter Last, alte Reifen haben weniger Grip und überhitzen schneller, verschlissene Bremsen bremsen schwächer und lassen heiß nach (Fading). Reparieren hilft sofort. Neue Autos in Sandbox und Bibliothek fahren wie bisher, und mit Realismus „aus“ spielt der Zustand keine Rolle. ([#191](https://github.com/SwissCheese26/engine-sandbox/issues/191), [#198](https://github.com/SwissCheese26/engine-sandbox/issues/198))
 
+## 2026-12-18 – E-Auto: Laden mit echter Ladekurve, Tesla-Spielchen
+
+### Neu
+
+- E-Autos und Plug-in-Hybride laden jetzt an der Säule statt sofort: „An die Säule …“ öffnet eine Ladesitzung mit Wallbox 11 kW, DC 50/150 kW, Supercharger V3 oder HPC 350 kW. Die Ladekurve entspricht dem echten Auto: viel Leistung bei leerem Akku, ab 80 % wird es zäh. Ein kalter Akku lädt langsam (Tipp: vorher „Akku vorheizen“), und ein 400-V-Auto bekommt an der 800-V-Säule nicht die volle Leistung. Du siehst die Kurve live, die Zeit bis 80 %, kWh und Kosten. „Vorspulen“ springt mit der echten Zeit und Energie ans Ziel. Ein Plaid braucht am V3 von 10 auf 80 % etwa 30 Minuten. ([#108](https://github.com/SwissCheese26/engine-sandbox/issues/108), [#197](https://github.com/SwissCheese26/engine-sandbox/issues/197))
+- In der Karriere wird die Tankstelle für E-Autos zur Ladesäule, bezahlt aus deiner Kasse. ([#108](https://github.com/SwissCheese26/engine-sandbox/issues/108), [#197](https://github.com/SwissCheese26/engine-sandbox/issues/197))
+- Tesla-Spielchen: Der Furz-Modus (in den Einstellungen unter Ton, Taste F) ist da. Im Drag-Modus zeigt der Tacho die „Cheetah-Stance“, bei hartem Start gibt es kurz Tempo-Streifen (abschaltbar über „Effekte“). Und im E-Tuner versteckt sich etwas, das den E-Tacho bunt macht. ([#108](https://github.com/SwissCheese26/engine-sandbox/issues/108), [#197](https://github.com/SwissCheese26/engine-sandbox/issues/197))
+
 ## 2026-12-12 – Rückwärtsgang für alle Fahrzeuge, aufgeräumte Bedienleiste auf dem Tablet, Karriere: Kapitel 1
 
 ### Neu

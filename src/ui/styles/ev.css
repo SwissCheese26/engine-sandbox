@@ -410,3 +410,168 @@
 }
 
 
+
+/* ── Ladesitzung (#108): charger, live curve, values; sandbox dialog and career Ladesäule ─ */
+.chargep {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.chargep__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+}
+.chargep__field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 220px;
+  font-size: var(--fs-14);
+}
+.chargep__field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 2px;
+  border: 1px solid var(--alu-shade);
+  background: var(--hammer);
+  color: var(--alu);
+}
+.chargep__targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.chargep [aria-checked="true"] {
+  background: var(--signal);
+  color: var(--engrave);
+}
+.chargep__hint {
+  margin: 0;
+  font-size: var(--fs-14);
+  color: var(--signal);
+}
+.chargep__curve {
+  display: block;
+  width: 100%;
+  height: clamp(140px, 32vw, 220px);
+  border-radius: 6px;
+  background: #0d1419;
+}
+.chargep__vals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+.chargep__vals div {
+  min-width: 0;
+}
+.chargep__vals dt {
+  font-size: var(--fs-12, 12px);
+  color: var(--alu-shade);
+}
+.chargep__vals dd {
+  margin: 0;
+  font-size: var(--fs-16, 16px);
+  overflow-wrap: anywhere;
+}
+.chargep__wide {
+  grid-column: 1 / -1;
+}
+.chargep__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.chargep__actions .btn {
+  flex: 1 1 120px;
+  min-height: 44px;
+}
+.chargedlg {
+  width: min(640px, calc(100vw - 16px));
+}
+@media (max-width: 420px) {
+  .chargedlg .routepick__form {
+    padding: var(--space-3);
+  }
+}
+.gearbox__charge dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ── Tesla-Spielchen (#108) ─ */
+.evmode__cheetah {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 4px 8px;
+  border-left: 3px solid var(--signal);
+  font-size: var(--fs-12);
+  color: var(--alu);
+}
+.evmode__cheetah::before {
+  content: "";
+  display: inline-block;
+  width: 28px;
+  height: 10px;
+  margin-right: 6px;
+  vertical-align: middle;
+  /* a car silhouette, nose down */
+  background: linear-gradient(-8deg, transparent 0 30%, var(--signal) 30% 70%, transparent 70%);
+  border-radius: 2px 6px 2px 2px;
+}
+.evmode__cheetah[hidden] {
+  display: none;
+}
+/* Plaid streaks: radial speed lines on a launch above 0.8 g, stronger and longer up to 1.4 g; never captures input */
+.plaid-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    repeating-conic-gradient(from 0deg at 50% 55%, rgba(200, 240, 255, 0.0) 0deg 5deg, rgba(200, 240, 255, 0.22) 5deg 5.6deg),
+    radial-gradient(circle at 50% 55%, rgba(0, 0, 0, 0) 0 28%, rgba(10, 20, 30, 0.35) 75%);
+  -webkit-mask: radial-gradient(circle at 50% 55%, transparent 0 22%, #000 60%);
+  mask: radial-gradient(circle at 50% 55%, transparent 0 22%, #000 60%);
+}
+.plaid-fx.is-on {
+  animation: plaid-fx var(--plaid-s, 0.7s) ease-out;
+}
+@keyframes plaid-fx {
+  0% { opacity: 0; transform: scale(1.15); }
+  20% { opacity: var(--plaid-k, 1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plaid-fx { display: none; }
+}
+/* Rainbow Road: rainbow digits and a rainbow band under the speed, as long as the speed share of Vmax */
+.ck[data-design="etacho"][data-rainbow] .ck__speed {
+  position: relative;
+  background: linear-gradient(90deg, #ff3b3b, #ff9f1a, #ffe11a, #3bd16f, #2fb4ff, #7a5cff, #ff4fd8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.ck[data-design="etacho"][data-rainbow] .ck__speed small {
+  color: var(--ck-dim);
+}
+.ck[data-design="etacho"][data-rainbow] .ck__speed::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  height: 5px;
+  width: var(--ck-rb, 0%);
+  max-width: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ff3b3b, #ff9f1a, #ffe11a, #3bd16f, #2fb4ff, #7a5cff, #ff4fd8);
+  transition: width 0.15s linear;
+}

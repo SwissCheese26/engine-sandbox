@@ -6,7 +6,7 @@ import type { LibraryCar } from "../data/vehicle-library.ts";
 import { LIMIT_LABEL, PS_PER_KW, VMAX_BY_LABEL, estimateEvAsync, evTopSpeed, evTuningOf, fastestTuning, matchingTyre, tuneEv, withMotorType, type EvTuning, type MotorAxleKey, type TunedEv } from "../data/ev-tuning.ts";
 import { EV_FIELDS, EV_GROUPS, formValue, readForm, type EvField } from "./ev-fields.ts";
 import { clamp, fmt, parseNumber, snap } from "./format.ts";
-import { prefs } from "./settings.ts";
+import { getSettings, prefs, setSettings } from "./settings.ts";
 import { rangeText } from "./layouts/ev-logic.ts";
 import { summaryPlate } from "./bench-summary.ts";
 
@@ -68,6 +68,17 @@ export class EvBench {
     sum.querySelector("[data-control=tune-reset]")!.addEventListener("click", () => {
       clearTimeout(this.applyTimer);
       this.put("note", this.onFactory() ? "Werkszustand." : "Erst anhalten, dann lässt sich das Auto zurücksetzen.");
+    });
+    // hidden Easter egg (#108): 5 taps on the summary title within 3 s toggle Rainbow Road (E-Tacho)
+    const title = sum.querySelector<HTMLElement>(".plate__title")!;
+    title.dataset.egg = "rainbow";
+    let taps: number[] = [];
+    title.addEventListener("click", () => {
+      const now = Date.now();
+      taps = [...taps.filter((t) => now - t < 3000), now];
+      if (taps.length < 5) return;
+      taps = [];
+      this.put("note", toggleRainbow() ? "Rainbow Road freigeschaltet: Schau auf den E-Tacho." : "Rainbow Road aus.");
     });
     this.el = el;
   }
@@ -262,4 +273,11 @@ export class EvBench {
     const n = this.out[k]!;
     if (n.textContent !== v) n.textContent = v;
   }
+}
+
+/** Rainbow Road on/off (5 taps on the E-Tuner title; no typed code, it would fire game keys); returns the new state. */
+export function toggleRainbow(): boolean {
+  const on = !getSettings().rainbowRoad;
+  setSettings({ rainbowRoad: on });
+  return on;
 }

@@ -4,7 +4,9 @@ import { BRAKE_MAX_G, EngineSimulator, EvSimulator, HYBRID_MODES, HybridSimulato
 import { RangeEstimator, packKwhLeft, ratedLPer100 } from "./range-estimator.ts";
 import type { EvConfig, EvDriveMode, HybridConfig, HybridMode } from "../core/index.ts";
 import { EvBench } from "./ev-bench.ts";
-import { EvStatus } from "./ev-panel.ts";
+import { EvStatus, plaidFx } from "./ev-panel.ts";
+import { ChargeDialog } from "./charge-panel.ts";
+import { playFart } from "./sound-bridge.ts";
 import { loadEvTuning, saveEvTuning } from "./ev-tuning-store.ts";
 import { tuneEv, type TunedEv } from "../data/ev-tuning.ts";
 import { nextDriveMode, rangeText } from "./layouts/ev-logic.ts";
@@ -73,6 +75,7 @@ export class App {
   private hyMode: HybridMode = "hybrid";
   private evEmptyUntil = 0;
   private evPanel = new EvStatus();
+  private chargeDlg = new ChargeDialog();
   /** Werkbank, Elektroantrieb (#108): the E-Tuner plates. */
   private evBench = new EvBench();
   /** Set while the Elektro-Platte applies tuning (the same car, the charge stays). */
@@ -535,6 +538,35 @@ export class App {
       const hy = this.hyCfg;
       this.evSim?.setSoc(hy ? hy.socMin + soc * (hy.socMax - hy.socMin) : soc);
       this.announce(`Akku auf ${Math.round(soc * 100)} % geladen.`);
+    };
+    // Tesla-Spielchen (#108): Furz-Modus and Plaid streaks
+    const fart = () => playFart(this.console.muted || !getSettings().sound ? 0 : getSettings().volume);
+    this.evPanel.onFart = fart;
+    this.evPanel.onHardLaunch = plaidFx;
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        const t = e.target as HTMLElement | null;
+        if (this.paused || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.key !== "f" && e.key !== "F")) return;
+        if (!this.evSim || !getSettings().fartMode || t?.closest("input, select, textarea")) return;
+        e.preventDefault();
+        fart();
+      },
+      { signal: this.abort.signal },
+    );
+    this.evPanel.onChargeOpen = () => {
+      const sim = this.evSim;
+      const ev = sim?.state.ev;
+      if (!sim || !ev || this.gearbox.drivetrain.state.speedKmh > 0.5) return;
+      const hy = this.hyCfg;
+      if (!this.chargeDlg.el.isConnected) document.body.append(this.chargeDlg.el);
+      void this.chargeDlg
+        .open({ ev: sim.ev, soc: ev.soc, tempC: ev.batteryC, ambientC: this.inputs.ambientC, targets: hy ? [{ label: "Voll", soc: hy.socMax }] : undefined })
+        .then((r) => {
+          if (!r) return;
+          sim.setSoc(r.soc, r.tempC);
+          this.announce(`Geladen auf ${Math.round(r.soc * 100)} %: ${fmt(r.gridKwh, 1)} kWh in ${Math.round(r.t / 60)} Minuten, ${fmt(r.costEur, 2)} Euro.`);
+        });
     };
     this.evBench.onFactory = () => {
       if (this.gearbox.drivetrain.state.speedKmh > 0.5) return false;

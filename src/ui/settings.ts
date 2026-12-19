@@ -102,6 +102,10 @@ export interface Settings {
   sandboxIntro: boolean;
   /** "Effekte (Rauch/Dampf)": faint tyre smoke and engine steam over the instruments (default on). */
   effects: boolean;
+  /** Tesla-Spielchen (#108): "Furz-Modus" Easter egg (key F / button in the drive modes), default off. */
+  fartMode: boolean;
+  /** Hidden Easter egg (#108): rainbow speed band on the E-Tacho; unlocked by 5 taps on the E-Tuner's title. */
+  rainbowRoad: boolean;
 }
 
 export type GasRamp = 0 | 1 | 3;
@@ -123,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
   preset: "metric-kw", custom: { ...METRIC }, layout: "pruefzelle", speedo: "standard", speedoCustomKmh: 240, cockpitDesign: "classic", ckFields: [...DEFAULT_FIELDS], ckGauges: [], ckGaugeStyle: "round", ckTuneBar: false, throttle: "spring", shiftPad: "auto",
   gasRamp: 0, startWarm: false, autoMeasure: true, pedalSide: "right", wakeLock: true, vibration: "auto", realism: "real",
   fuelPrice: { diesel: 1.65, petrol: 1.75 }, limitHints: "off", sound: true, volume: 0.6, autoHold: true, sandboxIntro: true, effects: true,
+  fartMode: false, rainbowRoad: false,
 };
 
 /** A stored volume, clamped to 0 … 1 in 5 % steps; anything else gives the default. */
@@ -183,6 +188,8 @@ export function validateSettings(raw: unknown): Settings {
     autoHold: typeof r.autoHold === "boolean" ? r.autoHold : d.autoHold,
     sandboxIntro: typeof r.sandboxIntro === "boolean" ? r.sandboxIntro : d.sandboxIntro,
     effects: typeof r.effects === "boolean" ? r.effects : d.effects,
+    fartMode: typeof r.fartMode === "boolean" ? r.fartMode : d.fartMode,
+    rainbowRoad: typeof r.rainbowRoad === "boolean" ? r.rainbowRoad : d.rainbowRoad,
   };
 }
 

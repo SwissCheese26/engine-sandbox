@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import {
   CHAPTERS, DEALER_STOCK, EVENTS, JOB1, JOB4, SCENES, activeCar, advanceChapter, applyChoice, buyCar, buyPrice, carValue, chapterGoals, dealerStock,
-  eventOpen, jobsOpen, markIntroSeen, newCareer, pendingIntro, objectiveMet, openObjectives, parseCareer, prizeFor, purseOf, quickCharge, repairCost, repairDiscount, sceneFor,
+  eventOpen, jobsOpen, markIntroSeen, newCareer, pendingIntro, objectiveMet, openObjectives, parseCareer, prizeFor, purseOf, recordWin, repairCost, repairDiscount, sceneFor,
   sellCar, sellPrice, stockAsCar, type CareerState,
 } from "../../src/data/career.ts";
 import {
@@ -228,8 +228,12 @@ test("v1 save migrates: bests added, who beat Dennis goes on in chapter 2", () =
   const mid = parseCareer({ ...structuredClone(v1), done: ["tank1"] })!;
   expect(mid.chapter).toBe(1);
   expect(parseCareer({ ...structuredClone(v1), v: 3 })).toBeNull();
-  // v2 round trip
+  // v2 round trip, an electric car keeps its charge and pack temperature (#108)
   expect(parseCareer(JSON.parse(JSON.stringify(c)))).toEqual(c);
+  const ev = parseCareer({ ...structuredClone(v1), cars: [{ ...v1.cars[0]!, soc: 0.35, batteryC: 31 }] })!;
+  expect(ev.cars[0]!.soc).toBe(0.35);
+  expect(ev.cars[0]!.batteryC).toBe(31);
+  expect(parseCareer(JSON.parse(JSON.stringify(ev)))).toEqual(ev);
 });
 
 test("anti-grind: every rival pays once, the bank bill is no loop, a mediocre hill run earns at most the entry back", () => {
@@ -250,10 +254,36 @@ test("anti-grind: every rival pays once, the bank bill is no loop, a mediocre hi
   for (const x of EVENTS) expect(x.purse).toBeLessThanOrEqual(2000);
 });
 
-test("EV charging placeholder: cost and time to 80 %", () => {
-  const q = quickCharge(60, 0.2);
-  expect(q.kwh).toBeCloseTo(36, 9);
-  expect(q.cost).toBeCloseTo(21.24, 2);
-  expect(q.minutes).toBe(44);
-  expect(quickCharge(60, 0.9).kwh).toBe(0);
+test("anti-grind: hill and efficiency purses halve with every win against the same field", () => {
+  const c = newCareer();
+  for (const id of ["hill2", "eco3", "quali5"]) {
+    const e = EVENTS.find((x) => x.id === id)!;
+    expect(purseOf(c, e)).toBe(e.purse);
+    recordWin(c, e);
+    expect(purseOf(c, e)).toBe(Math.round(e.purse / 2 / 5) * 5);
+    recordWin(c, e);
+    expect(purseOf(c, e)).toBeLessThanOrEqual(e.purse / 4 + 5);
+  }
+  // ten farmed wins of the training earn less than two first wins would
+  const hill = EVENTS.find((x) => x.id === "hill2")!;
+  const d = newCareer();
+  let sum = 0;
+  for (let i = 0; i < 10; i++) {
+    sum += prizeFor(purseOf(d, hill), 1, 5, hill.entry) - hill.entry;
+    recordWin(d, hill);
+  }
+  expect(sum).toBeLessThan(2 * hill.purse);
+  // drag and Vmax keep their purse (v1), rivals pay once
+  const drag = EVENTS.find((x) => x.id === "drag1")!;
+  recordWin(d, drag);
+  expect(purseOf(d, drag)).toBe(drag.purse);
+});
+
+test("a choice taken twice (double click) pays once", () => {
+  const c = newCareer();
+  const sold = SCENES.intro4!.choices![0]!;
+  applyChoice(c, sold);
+  applyChoice(c, sold);
+  expect(c.money).toBe(3000 + 1500);
+  expect(c.done.filter((d) => d === "soldDyno").length).toBe(1);
 });

@@ -22,6 +22,10 @@ export interface CareerCar {
   carId: string;
   km: number;
   fuelL: number;
+  /** Electric / plug-in car (#108): state of charge 0 … 1 (undefined = combustion, or full). */
+  soc?: number;
+  /** Its pack temperature, °C, as the last drive or charge left it (undefined = at the ambient temperature). */
+  batteryC?: number;
   stage: TuningStage;
   /** Condition per part, % (100 = new). */
   cond: Record<Part, number>;
@@ -81,7 +85,10 @@ export function parseCareer(raw: unknown): CareerState | null {
       if (v === null) return null;
       cc[p] = v;
     }
-    cars.push({ uid: x.uid, carId: lib.id, km, fuelL, stage: stage as TuningStage, cond: cc });
+    const soc = x.soc === undefined ? undefined : num(x.soc, 0, 1);
+    const batteryC = x.batteryC === undefined ? undefined : num(x.batteryC, -40, 80);
+    if (soc === null || batteryC === null) return null;
+    cars.push({ uid: x.uid, carId: lib.id, km, fuelL, ...(soc === undefined ? {} : { soc }), ...(batteryC === undefined ? {} : { batteryC }), stage: stage as TuningStage, cond: cc });
   }
   if (!cars.length || !cars.some((c) => c.uid === r.active)) return null;
   const best = (r.best && typeof r.best === "object" ? r.best : {}) as Record<string, unknown>;
@@ -270,9 +277,22 @@ export function settleSideJobs(c: CareerState, net: number) {
   if (net > 0) c.sideJobs = 0;
 }
 
-/** Purse of an event: the rival duel pays once per chapter, rematches only for the bet and honour. */
+/**
+ * Purse of an event: the rival duel pays once per chapter, rematches only for the bet and honour. Hill climb and
+ * efficiency challenge halve with every win against the same field (it knows you now), so repeats can't be farmed.
+ */
 export function purseOf(c: CareerState, e: RaceEvent): number {
-  return e.rival && e.objective && c.done.includes(e.objective) ? 0 : e.purse;
+  if (e.rival) return e.objective && c.done.includes(e.objective) ? 0 : e.purse;
+  if (e.type !== "hill" && e.type !== "efficiency") return e.purse;
+  const wins = c.done.filter((d) => d === winKey(e)).length;
+  return round5(e.purse / 2 ** wins);
+}
+
+const winKey = (e: RaceEvent) => `win:${e.id}`;
+
+/** Records a win of a hill or efficiency event (halves its next purse). */
+export function recordWin(c: CareerState, e: RaceEvent) {
+  if (!e.rival && (e.type === "hill" || e.type === "efficiency")) c.done.push(winKey(e));
 }
 
 /** A bet never exceeds the cash. */
@@ -281,6 +301,14 @@ export function maxBet(c: CareerState, bet: number): number {
 }
 
 /** Fuel bill, € (price per litre from the settings). */
+/** Outside temperature in the career world, °C (the career drives use the sandbox default). */
+export const CAREER_AMBIENT_C = 20;
+
+/** Pack temperature to start a charging session with: as the car left it, else the ambient temperature (#108). */
+export function packTempOf(car: CareerCar): number {
+  return car.batteryC ?? CAREER_AMBIENT_C;
+}
+
 export function fuelCost(litres: number, pricePerL: number): number {
   return Math.round(Math.max(0, litres) * pricePerL * 100) / 100;
 }
@@ -319,9 +347,11 @@ export function sceneFor(c: CareerState, s: Scene): Scene {
 
 /** Applies a dialogue choice: bet (at most the cash), money now, a flag for later. */
 export function applyChoice(c: CareerState, ch: Choice) {
+  // a flag already set means the choice was taken (double click): nothing is paid twice
+  if (ch.flag && c.done.includes(ch.flag)) return;
   if (ch.bet !== undefined) c.bet = maxBet(c, ch.bet);
   if (ch.money) c.money += ch.money;
-  if (ch.flag && !c.done.includes(ch.flag)) c.done.push(ch.flag);
+  if (ch.flag) c.done.push(ch.flag);
 }
 
 /**
@@ -555,16 +585,3 @@ export function sellCar(c: CareerState, uid: string): number {
 
 /** The dealer's test drive: 1,5 km on the flat, the stock car as it is (its wear acts on the physics, #191). */
 export const TEST_DRIVE = { route: "flat" as const, distM: 1500 };
-
-// --- charging (EV) ------------------------------------------------------------------------------------------------
-
-/**
- * Placeholder for electric cars at the station: an instant charge to 80 % with cost and time, at 0,59 €/kWh and
- * 50 kW average (public DC chargers in Germany 2026) [S].
- * TODO(ev-laden): replace with the charging session and charging curve of feat/ev-laden-tesla once it is on main;
- * the career has no electric car on sale yet (careerCars() is combustion only), so nothing calls it in the UI.
- */
-export function quickCharge(packKwh: number, socFrom: number, socTo = 0.8, eurPerKwh = 0.59, avgKw = 50): { kwh: number; cost: number; minutes: number } {
-  const kwh = Math.max(0, (Math.min(1, socTo) - Math.max(0, socFrom)) * packKwh);
-  return { kwh, cost: Math.round(kwh * eurPerKwh * 100) / 100, minutes: Math.ceil((kwh / avgKw) * 60) };
-}

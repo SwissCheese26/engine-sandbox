@@ -99,6 +99,8 @@ export {
   dischargeDerate, nominalV, packAh, packEnergyKwh, packMassKg, packOcv, packResistance, stepBattery,
 } from "./battery.ts";
 export type { BatteryLimits, BatteryState } from "./battery.ts";
+export { CHARGERS, CHARGER_IDS, ChargeSession, chargePowerKw, chargeSpecOf, chargeTempFactor, simulateCharge } from "./charging.ts";
+export type { ChargeLimit, ChargePoint, ChargeSessionOptions, ChargeSessionState, ChargerId, ChargerSpec } from "./charging.ts";
 // issue #83: compressed-air brake, retarder, AdBlue, battery voltage
 export {
   VehicleSystems, AirBrake, AdBlueTank, retarderTorqueNm, retarderForceN, batteryTargetV, systemFactor, RETARDER_STAGES, RETARDER_MAX_NM,
