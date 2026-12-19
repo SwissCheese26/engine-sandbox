@@ -30,7 +30,9 @@ export function defaultInputs(): SimInputs {
 export {
   Drivetrain, DEFAULT_VEHICLE, GEARBOXES, theoreticalVmax, SPEED_LIMIT_RANGE, DEFAULT_SPEED_LIMIT_KMH, TYRE_RATING_W_KMH,
 } from "./drivetrain.ts";
-export type { DrivetrainState, GearboxType } from "./drivetrain.ts";
+export type { DrivetrainState, GearboxType, PartCondition } from "./drivetrain.ts";
+// part condition acts on the physics (issue #191, career #42)
+export { brakeShare, clutchCapacityNm, compressionLoss, tyreDamageScale, tyreGripShare } from "./condition.ts";
 // motorcycles (issue #25)
 export { VEHICLES } from "./drivetrain.ts";
 export type { VehicleKind, VehiclePreset } from "./drivetrain.ts";

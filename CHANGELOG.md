@@ -4,6 +4,18 @@ Alle sichtbaren Änderungen an der Prüfzelle, neueste zuerst. Aufbau nach [Keep
 
 _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `bun scripts/changelog.ts` ausführen._
 
+## 2026-12-19 – Karriere: Kapitel 2–5, Bergrennen, Spritspar-Pokal, Autohaus; Verschleiß spürbar
+
+### Neu
+
+- Die Karriere geht weiter bis zum Saisonfinale am Alpenpass. Kapitel 2 „Die Passstraße“: Probefahrt im Autohaus und Bergrennen gegen Dennis. Kapitel 3 „Jeder Tropfen zählt“: Die Bank will 1500 €, du fährst den Spritspar-Pokal und das Verbrauchsduell. Kapitel 4 „Nightline“: Dennis' Vater will Heinz' Prüfstand kaufen, du lieferst Käse die Alm hinunter und fährst nachts Vmax gegen den 530d. Kapitel 5 „Alpenpass“: Qualifikation im Regen, Finale über die Passhöhe, Epilog. Deine Entscheidungen haben Folgen, z. B. billigere Reparaturen mit dem Prüfstand oder Heinz' letzte Reifen. Jedes Kapitel schaltet Rennen, Tuning-Stufen und neue Autos frei. Alte Spielstände laufen weiter. ([#42](https://github.com/SwissCheese26/engine-sandbox/issues/42), [#198](https://github.com/SwissCheese26/engine-sandbox/issues/198))
+- Neue Rennarten: Bergrennen am Alpenpass (6 km, Kehren mit Tempolimit, zu schnell = 5 Strafsekunden, nass sind die Kurven enger) und Effizienz-Challenge (6 km mit Zeitlimit, wenigste Liter pro 100 km gewinnen, Strafe fürs Überziehen). ([#42](https://github.com/SwissCheese26/engine-sandbox/issues/42), [#198](https://github.com/SwissCheese26/engine-sandbox/issues/198))
+- Autohaus Kemper: Gebrauchte kaufen und verkaufen, mit Probefahrt vorher. Der Händler verkauft mit Aufschlag und kauft unter Marktwert an, jedes Auto gibt es einmal. ([#42](https://github.com/SwissCheese26/engine-sandbox/issues/42), [#198](https://github.com/SwissCheese26/engine-sandbox/issues/198))
+
+### Geändert
+
+- Verschleiß wirkt jetzt in der Fahrphysik: Ein müder Motor zieht schwächer, eine verschlissene Kupplung rutscht unter Last, alte Reifen haben weniger Grip und überhitzen schneller, verschlissene Bremsen bremsen schwächer und lassen heiß nach (Fading). Reparieren hilft sofort. Neue Autos in Sandbox und Bibliothek fahren wie bisher, und mit Realismus „aus“ spielt der Zustand keine Rolle. ([#191](https://github.com/SwissCheese26/engine-sandbox/issues/191), [#198](https://github.com/SwissCheese26/engine-sandbox/issues/198))
+
 ## 2026-12-18 – E-Auto: Laden mit echter Ladekurve, Tesla-Spielchen
 
 ### Neu

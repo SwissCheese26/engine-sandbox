@@ -213,3 +213,17 @@ Drehzahlbegrenzer im höchsten Gang unter v_t läge, wird sie so verlängert, da
 Auslegung „Nenndrehzahl im Overdrive bei v_t“ machte die Gänge viel zu kurz: LS3 im Model S, 1. Gang bis ≈ 53 km/h.) Elektro: alle Untersetzungen mit einem Faktor, sodass die Rotor-
 Höchstdrehzahl bei v_t (Elektro: 1,05 · leistungsbegrenzte Vmax) erreicht wird; eine 2-Gang-Untersetzung behält ihre
 Spreizung. Motoren sitzen auf der angetriebenen Achse der Karosserie (Motorrad, Bus: hinten).
+
+## 14. Teilezustand wirkt auf die Physik (#191, Karriere #42)
+Zustand je Teil 0 … 1 (1 = neu). Bei 1 ist jeder Faktor genau 1, Bibliotheks- und Sandbox-Autos fahren unverändert. Stufe „aus“ (Realismus) ignoriert den Zustand. Bewusst einfache, ehrliche Modelle (`src/core/condition.ts`):
+
+1. **Motor (Kompression):** Verschlissene Kolbenringe und Ventile verlieren Kompression (Kompressionstest: gesund 12–14 bar Benziner bzw. 25–30 bar Diesel, verschlissen 25–35 % weniger) und damit indizierte Arbeit durch Blow-by. Modell: bis 20 % der indizierten Arbeit gehen verloren, T_i = p_mi·V_d/(4π); die Reibung bleibt, das effektive Moment fällt daher stärker. Mehrverbrauch folgt von selbst (gleiche Einspritzmenge, weniger Arbeit).
+2. **Kupplung:** Übertragbares Moment T = μ·F·r_m·z. Neu ≈ 1,6 × Spitzenmoment; verschlissener Belag verliert Anpresskraft (Tellerfeder jenseits des Auslegungspunkts) und verglast (μ 0,35 → 0,25). Modell: linear von der bisherigen Kapazität (neu) bis 0,6 × Spitzenmoment (verschlissen); bei üblicher Auslegung (1,6 × Spitzenmoment) also (0,6 + Zustand) × Spitzenmoment, ab ≈ 40 % rutscht sie beim Spitzenmoment.
+3. **Reifen:** abgefahren und gealtert bis −12 % Trockengriff; der Karkassenschaden des Wärmemodells (§11) wächst bis 4 × so schnell (dünne Lauffläche, gealtertes Gummi, früher Platzer).
+4. **Bremsen:** verglaste, dünne Beläge kalt bis −20 % Wirkung; Fading mit der Scheibentemperatur von 250 °C bis 550 °C bis −60 % zusätzlich, je nach Verschleiß. Scheibentemperatur als Einmassenmodell: Wärmekapazität 1,5 % der Fahrzeugmasse × 460 J/(kg·K) (Grauguss), Newton-Kühlung τ ≈ 150 s im Stand, ≈ 55 s bei 100 km/h (Fahrtwind). Neue Bremsen gelten in diesem Modell als fadingfrei (Vereinfachung).
+
+### Quellen zu §14
+- Heywood, *Internal Combustion Engine Fundamentals*, 2. Aufl., Kap. 8 (Blow-by, Kompression)
+- LuK, *Kupplungshandbuch* (Auslegung Kupplungsmoment, Tellerfeder-Kennlinie)
+- Breuer/Bill, *Bremsenhandbuch*, Kap. „Fading“; Limpert, *Brake Design and Safety*, Kap. 3 (Scheibentemperatur)
+- ADAC Reifentests (Restprofil, Alterung)

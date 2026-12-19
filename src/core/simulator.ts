@@ -10,7 +10,8 @@ import { dieselFires } from "./combustion-diesel.ts";
 import { engineBrakeTorqueNm } from "./engine-brake.ts";
 import { chokeLimitedUpKpa, evaluateCycle, fullLoadAt, getModel, knockBoostCutBar, manifoldTempK, newOpPoint, torqueLimitCaps } from "./cycle.ts";
 import type { CycleOut, Model, OpPoint } from "./cycle.ts";
-import { meanPistonSpeed } from "./geometry.ts";
+import { compressionLoss } from "./condition.ts";
+import { displacementLiters, meanPistonSpeed } from "./geometry.ts";
 import { createLimitTracker, evaluateLimits, oilPressureBar, stepThermal, stepTurbo } from "./subsystems.ts";
 import type { LimitTracker, ThermalState, TurboState } from "./subsystems.ts";
 import { isAirCooled } from "./thermal.ts";
@@ -171,8 +172,16 @@ export class EngineSimulator {
   private lastOut: CycleOut | null = null;
   private stallWarn: Warning = { code: "stall", severity: "warning", message: "Motor abgewürgt" };
 
+  /** Engine condition 0 … 1 (issue #191): survives setConfig/reset, the career sets it once per drive. */
+  private condition = 1;
+
   constructor(public config: EngineConfig) {
     this.init();
+  }
+
+  /** Condition of the engine 0 … 1 (1 = new, issue #191, condition.ts): worn rings cost indicated work. */
+  setCondition(c: number) {
+    this.condition = Number.isFinite(c) ? Math.min(1, Math.max(0, c)) : 1;
   }
 
   /**
@@ -306,6 +315,10 @@ export class EngineSimulator {
     let out: CycleOut | null = this.lastOut;
     let brake = 0;
     let tOutSum = 0;
+    // the idle controller makes up the worn engine's loss off the pedal (closed-loop idle speed, Bosch Gasoline
+    // Engine Management) [S]; shortcut: faded in over the first 30 % pedal, upgrade if idle control models the leak
+    const lossShare = input.damage === "off" ? 0 : compressionLoss(this.condition) * clamp(fin(input.pedal, 0) / 0.3, 0, 1);
+    const nmPerBar = (displacementLiters(cfg) * 1e-3 * 1e5) / (4 * Math.PI);
     let fuelSum = 0;
     let airSum = 0;
     let anyFire = false;
@@ -416,7 +429,10 @@ export class EngineSimulator {
       const ebCoupled = !!vc && vc.totalRatio > 0 && vc.clutch > 0.3 && !vc.shifting;
       const tEb = ignition && ebCoupled ? engineBrakeTorqueNm(cfg, rpm, pedal) : 0;
       if (tEb > 0) ebAny = true;
-      const tEng = out.torqueNm - tEb;
+      // worn engine (issue #191, vehicle.md §14.1): blow-by takes a share of the indicated work, 4-stroke
+      // T_i = p_mi·V_d/(4π); the realism level "off" ignores the condition
+      const tWorn = lossShare > 0 ? lossShare * Math.max(0, out.imepBar) * nmPerBar : 0;
+      const tEng = out.torqueNm - tEb - tWorn;
       // --- torques on the crank (diesel.md §3.11: J·dω/dt = T − T_brake − T_starter,loss)
       const tStarter = starter ? T0 * Math.max(0, 1 - rpm / 400) : 0;
       if (input.dynoMode === "hold-rpm") {

@@ -1,10 +1,13 @@
-// Career (#42, v1): state, storage validation, economy and the story of chapter 1. No DOM, so all of it is tested.
+// Career (#42): state, storage validation (v1 saves migrate), economy, dealer and the story of chapters 1–5. No DOM, so
+// all of it is tested.
 // Economy is "realistic but forgiving" (Arthur, #42): wear and fuel cost money, prizes depend on the place, going broke
 // gives a small side job instead of game over. Prices are rough German market values 2026 [S].
 import { displacementL, summarize } from "../core/index.ts";
 import { libraryConfig } from "./engine-library.ts";
 import { applyTuningStage, type TuningStage } from "./tuning.ts";
 import { VEHICLE_LIBRARY, type LibraryCar } from "./vehicle-library.ts";
+import type { RaceType } from "./career-race.ts";
+import { CHAPTERS, type Chapter, type Choice, type Objective, type Scene } from "./career-story.ts";
 
 export const CAREER_KEY = "pruefzelle.career";
 export const START_MONEY = 3000;
@@ -29,7 +32,7 @@ export interface CareerCar {
 }
 
 export interface CareerState {
-  v: 1;
+  v: 2;
   money: number;
   chapter: number;
   /** Done objectives and seen scenes (ids). */
@@ -40,24 +43,27 @@ export interface CareerState {
   bet: number;
   /** Side jobs done since the last race or delivery (the pay shrinks with each). */
   sideJobs: number;
-  best: { etS: number | null; vmaxKmh: number | null };
+  best: { etS: number | null; vmaxKmh: number | null; hillS: number | null; ecoPer100: number | null };
 }
 
 /** The beater (Arthur, #42): the late uncle's C1 with 214 000 km, tired engine, slipping clutch, old tyres. */
 export function newCareer(): CareerState {
   return {
-    v: 1, money: START_MONEY, chapter: 1, done: [], bet: 0, sideJobs: 0, best: { etS: null, vmaxKmh: null }, active: "c1",
+    v: 2, money: START_MONEY, chapter: 1, done: [], bet: 0, sideJobs: 0, best: { etS: null, vmaxKmh: null, hillS: null, ecoPer100: null }, active: "c1",
     cars: [{ uid: "c1", carId: BEATER_ID, km: 214_000, fuelL: 4, stage: 0, cond: { engine: 58, clutch: 35, tyres: 25, brakes: 45 } }],
   };
 }
 
 const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
 
-/** Validates a stored career (trust boundary: localStorage); anything broken gives null. */
+/**
+ * Validates a stored career (trust boundary: localStorage); anything broken gives null. A v1 save (chapter 1 only)
+ * migrates: the new bests start empty, and who already beat Dennis goes on in chapter 2.
+ */
 export function parseCareer(raw: unknown): CareerState | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  if (r.v !== 1 || !Array.isArray(r.cars) || !Array.isArray(r.done)) return null;
+  if ((r.v !== 1 && r.v !== 2) || !Array.isArray(r.cars) || !Array.isArray(r.done)) return null;
   const money = num(r.money, -1e7, 1e9);
   const chapter = num(r.chapter, 1, 5);
   const bet = num(r.bet ?? 0, 0, 1e6);
@@ -86,10 +92,11 @@ export function parseCareer(raw: unknown): CareerState | null {
   }
   if (!cars.length || !cars.some((c) => c.uid === r.active)) return null;
   const best = (r.best && typeof r.best === "object" ? r.best : {}) as Record<string, unknown>;
+  const done = (r.done as unknown[]).filter((d): d is string => typeof d === "string");
   return {
-    v: 1, money, chapter, bet, sideJobs: Math.floor(sideJobs), cars, active: r.active as string,
-    done: (r.done as unknown[]).filter((d): d is string => typeof d === "string"),
-    best: { etS: num(best.etS, 0, 999), vmaxKmh: num(best.vmaxKmh, 0, 999) },
+    v: 2, money, bet, sideJobs: Math.floor(sideJobs), cars, active: r.active as string, done,
+    chapter: r.v === 1 && chapter === 1 && done.includes("rival1") ? 2 : Math.floor(chapter),
+    best: { etS: num(best.etS, 0, 999), vmaxKmh: num(best.vmaxKmh, 0, 999), hillS: num(best.hillS, 0, 9999), ecoPer100: num(best.ecoPer100, 0, 99) },
   };
 }
 
@@ -163,14 +170,24 @@ export function partPrice(part: Part, car: LibraryCar): number {
   }
 }
 
-/** Repair to 100 %: the worn share of the full price; nothing below 1 % wear. */
-export function repairCost(part: Part, condPct: number, car: LibraryCar): number {
+/** Repair to 100 %: the worn share of the full price; nothing below 1 % wear. Kept dyno (chapter 4): −15 %. */
+export function repairCost(part: Part, condPct: number, car: LibraryCar, discount = 0): number {
   const worn = Math.max(0, 100 - condPct);
-  return worn < 1 ? 0 : Math.max(20, round5((partPrice(part, car) * worn) / 100));
+  return worn < 1 ? 0 : Math.max(20, round5((partPrice(part, car) * worn * (1 - discount)) / 100));
 }
 
-export function repairAllCost(car: CareerCar): number {
-  return PARTS.reduce((s, p) => s + repairCost(p, car.cond[p], libOf(car)), 0);
+/** Repair discount of the career: Heinz' old dyno kept in chapter 4 finds faults faster (Gerd). */
+export function repairDiscount(c: CareerState): number {
+  return c.done.includes("keptDyno") ? 0.15 : 0;
+}
+
+export function repairAllCost(car: CareerCar, discount = 0): number {
+  return PARTS.reduce((s, p) => s + repairCost(p, car.cond[p], libOf(car), discount), 0);
+}
+
+/** Condition for the physics (issue #191): 0 … 1 per part, as App.setCondition takes it. */
+export function physicsCondition(cond: Record<Part, number>): Record<Part, number> {
+  return { engine: cond.engine / 100, clutch: cond.clutch / 100, tyres: cond.tyres / 100, brakes: cond.brakes / 100 };
 }
 
 /** What a run did to the car, from the simulation. */
@@ -213,14 +230,15 @@ export const NEW_PRICE: Record<string, number> = {
 };
 
 /**
- * Market value with depreciation [S]: −15 % per year from the first model year, −0,1 % per 1000 km (at most −40 %),
- * the condition from 60 % (all worn out) to 100 %; never below the scrap value 300 €.
+ * Market value with depreciation [S]: −15 % per year from the first model year down to a floor of 12 % of the list
+ * price (old cars plateau on the used market, mobile.de 2026), −0,1 % per 1000 km (at most −40 %), the condition
+ * from 60 % (all worn out) to 100 %; never below the scrap value 300 €.
  */
 export function carValue(car: CareerCar, year = 2026): number {
   const lib = libOf(car);
   const age = Math.max(0, year - Number.parseInt(lib.years, 10));
   const avg = PARTS.reduce((s, p) => s + car.cond[p], 0) / PARTS.length / 100;
-  const v = (NEW_PRICE[lib.id] ?? 20000) * 0.85 ** age * (1 - Math.min(0.4, car.km / 1e6)) * (0.6 + 0.4 * avg);
+  const v = (NEW_PRICE[lib.id] ?? 20000) * Math.max(0.12, 0.85 ** age) * (1 - Math.min(0.4, car.km / 1e6)) * (0.6 + 0.4 * avg);
   return Math.max(300, round5(v));
 }
 
@@ -259,9 +277,22 @@ export function settleSideJobs(c: CareerState, net: number) {
   if (net > 0) c.sideJobs = 0;
 }
 
-/** Purse of an event: the rival duel pays once per chapter, rematches only for the bet and honour. */
+/**
+ * Purse of an event: the rival duel pays once per chapter, rematches only for the bet and honour. Hill climb and
+ * efficiency challenge halve with every win against the same field (it knows you now), so repeats can't be farmed.
+ */
 export function purseOf(c: CareerState, e: RaceEvent): number {
-  return e.rival && e.objective && c.done.includes(e.objective) ? 0 : e.purse;
+  if (e.rival) return e.objective && c.done.includes(e.objective) ? 0 : e.purse;
+  if (e.type !== "hill" && e.type !== "efficiency") return e.purse;
+  const wins = c.done.filter((d) => d === winKey(e)).length;
+  return round5(e.purse / 2 ** wins);
+}
+
+const winKey = (e: RaceEvent) => `win:${e.id}`;
+
+/** Records a win of a hill or efficiency event (halves its next purse). */
+export function recordWin(c: CareerState, e: RaceEvent) {
+  if (!e.rival && (e.type === "hill" || e.type === "efficiency")) c.done.push(winKey(e));
 }
 
 /** A bet never exceeds the cash. */
@@ -287,140 +318,190 @@ export function jobPay(pay: number, timeS: number, limitS: number, fuelL: number
   return round5(pay * (1 - (timeS > limitS ? 0.25 : 0) - (fuelL > budgetL ? 0.25 : 0)));
 }
 
-// --- story, chapter 1 ----------------------------------------------------------------------------------------------
+// --- story: chapters 1–5 (src/data/career-story.ts) --------------------------------------------------------------
 
-export type Who = "gerd" | "dennis" | "you" | "brief";
-export const WHO: Record<Who, string> = { gerd: "Gerd", dennis: "Dennis", you: "Du", brief: "Brief vom Notar" };
-
-export interface Choice {
-  label: string;
-  /** Bet on the rival race, €. */
-  bet?: number;
-  reply: string;
-}
-
-export interface Scene {
-  id: string;
-  lines: [Who, string][];
-  choices?: Choice[];
-}
-
-export const SCENES: Record<string, Scene> = {
-  intro: {
-    id: "intro",
-    lines: [
-      ["brief", "Ihr Onkel Heinz hinterlässt Ihnen seine Werkstatt in Heimbach, einen Citroën C1 und 3000 €."],
-      ["gerd", "Du bist also der Neffe. Ich bin Gerd, von nebenan. Heinz und ich haben 30 Jahre Motoren gemacht."],
-      ["gerd", "Der C1 hat 214 000 drauf. Kupplung rutscht bald, die Reifen sind steinalt. Aber er läuft."],
-      ["dennis", "Ey, ist das die Karre vom alten Heinz? Damit willst du zum Alpenpass-Finale? Viel Spaß."],
-      ["gerd", "Das war Dennis von der Nightline-Crew. Lass ihn reden. Erst mal: Der Tank ist fast leer."],
-    ],
-  },
-  tanked: { id: "tanked", lines: [["gerd", "Voll. Jetzt verdienst du dir das Geld zurück: Ich hab einen Lieferauftrag für dich."]] },
-  jobbed: {
-    id: "jobbed",
-    lines: [
-      ["gerd", "Sauber geliefert. Freitagabend ist Viertelmeile am alten Flugplatz."],
-      ["gerd", "Dort fährt jeder gegen seinen Index, also gegen die Bestzeit seines eigenen Modells. Mit dem C1 hast du eine Chance."],
-    ],
-  },
-  dragged: {
-    id: "dragged",
-    lines: [
-      ["dennis", "Nicht schlecht für 'ne Nähmaschine. Du gegen mich, Golf TDI gegen C1. Du kriegst die Vorgabe nach Index."],
-      ["dennis", "Und damit es weh tut: Wetten wir?"],
-    ],
-    choices: [
-      { label: "Keine Wette", bet: 0, reply: "Feigling. Na gut, nur um die Ehre." },
-      { label: "200 € Wette", bet: 200, reply: "200. Abgemacht." },
-      { label: "500 € Wette", bet: 500, reply: "Oho, der Neffe hat Mut. 500!" },
-    ],
-  },
-  rivalWon: {
-    id: "rivalWon",
-    lines: [
-      ["dennis", "… Zufall. Das war Zufall."],
-      ["gerd", "Heinz hätte gelacht. Kapitel 1 geschafft. Das Alpenpass-Finale ist noch weit, aber jetzt nimmt dich keiner mehr aus."],
-    ],
-  },
-  rivalLost: {
-    id: "rivalLost",
-    lines: [
-      ["dennis", "Sag ich doch. Komm wieder, wenn die Kiste mehr als einen Hamster hat."],
-      ["gerd", "Kopf hoch. Reaktion und Schaltpunkt entscheiden beim Index. Repariere, übe, fahr nochmal gegen ihn."],
-    ],
-  },
-};
-
-export interface Objective {
-  id: string;
-  title: string;
-  /** What has to be done before (ids in `done`). */
-  after?: string;
-  /** Scene shown when it is done. */
-  scene?: string;
-}
+export { CHAPTERS, SCENES, WHO, type Chapter, type Choice, type Objective, type Scene, type Who } from "./career-story.ts";
 
 /** Chapter 1 „Die Schrottkarre“: tanken, liefern, Viertelmeile, Rivalenrennen gegen Dennis. */
-export const CHAPTER1: Objective[] = [
-  { id: "tank1", title: "Zur Tankstelle fahren und volltanken", scene: "tanked" },
-  { id: "job1", title: "Lieferauftrag für Gerd fahren", after: "tank1", scene: "jobbed" },
-  { id: "drag1", title: "Freitagabend-Viertelmeile fahren", after: "job1", scene: "dragged" },
-  { id: "rival1", title: "Dennis im Viertelmeilen-Duell schlagen", after: "drag1" },
-];
+export const CHAPTER1: Objective[] = CHAPTERS[0]!.objectives;
 
-/** Light goals of chapter 1 with progress (no grind). */
+export function chapterOf(c: CareerState): Chapter {
+  return CHAPTERS[Math.min(CHAPTERS.length, Math.max(1, c.chapter)) - 1]!;
+}
+
+/** The chapter an objective belongs to (1 … 5), 0 if unknown. */
+function objectiveChapter(id: string): number {
+  return CHAPTERS.find((ch) => ch.objectives.some((o) => o.id === id))?.n ?? 0;
+}
+
+function findObjective(id: string): Objective | undefined {
+  for (const ch of CHAPTERS) for (const o of ch.objectives) if (o.id === id) return o;
+  return undefined;
+}
+
+/** A scene with the lines of the flags the player has set (consequences of earlier choices). */
+export function sceneFor(c: CareerState, s: Scene): Scene {
+  const extra = (s.alt ?? []).filter((a) => c.done.includes(a.flag)).flatMap((a) => a.lines);
+  return extra.length ? { ...s, lines: [...s.lines, ...extra] } : s;
+}
+
+/** Applies a dialogue choice: bet (at most the cash), money now, a flag for later. */
+export function applyChoice(c: CareerState, ch: Choice) {
+  // a flag already set means the choice was taken (double click): nothing is paid twice
+  if (ch.flag && c.done.includes(ch.flag)) return;
+  if (ch.bet !== undefined) c.bet = maxBet(c, ch.bet);
+  if (ch.money) c.money += ch.money;
+  if (ch.flag) c.done.push(ch.flag);
+}
+
+/**
+ * After the chapter's last objective (the rival race): on to the next chapter, with its start effects (chapter 5:
+ * Heinz' last tyres for who declined the sponsor). Returns whether the chapter changed; chapter 5 is the last.
+ */
+export function advanceChapter(c: CareerState): boolean {
+  const ch = chapterOf(c);
+  if (c.chapter >= CHAPTERS.length || !ch.objectives.every((o) => c.done.includes(o.id))) return false;
+  c.chapter++;
+  if (c.chapter === 5 && c.done.includes("nosponsor")) activeCar(c).cond.tyres = 100;
+  return true;
+}
+
+/** The chapter's intro scene if not seen yet (a migrated v1 save, or the chapter just began); chapter 1 starts with it. */
+export function pendingIntro(c: CareerState): string | null {
+  const ch = chapterOf(c);
+  return ch.n > 1 && ch.intro && !c.done.includes(`seen:${ch.intro}`) ? ch.intro : null;
+}
+
+export function markIntroSeen(c: CareerState) {
+  const id = pendingIntro(c);
+  if (id) c.done.push(`seen:${id}`);
+}
+
+/** The season is over: the finale is won (free play goes on). */
+export function seasonDone(c: CareerState): boolean {
+  return c.done.includes("rival5");
+}
+
+/** Light goals of the current chapter with progress (no grind: each is reached on the way). */
 export function chapterGoals(c: CareerState): { label: string; done: boolean; progress: string }[] {
+  const has = (id: string) => c.done.includes(id);
+  const g = (label: string, id: string, yes = "erledigt") => ({ label, done: has(id), progress: has(id) ? yes : "offen" });
+  const de = (v: number, d = 2) => v.toFixed(d).replace(".", ",");
+  switch (c.chapter) {
+    case 2:
+      return [g("Bergrennen ohne Strafsekunde", "hillClean", "sauber gefahren"), g("Probefahrt gemacht", "test2"), g("Dennis am Berg geschlagen", "rival2", "geschlagen")];
+    case 3: {
+      const e = c.best.ecoPer100;
+      return [
+        { label: "Spritspar-Pokal unter 3,5 l/100 km", done: e !== null && e < 3.5, progress: e === null ? "noch kein Lauf" : `Bestwert ${de(e)} l/100 km` },
+        g("Spritspar-Pokal gefahren", "eco3"), g("Dennis beim Verbrauch geschlagen", "rival3", "geschlagen"),
+      ];
+    }
+    case 4:
+      return [g("Passabfahrt pünktlich geliefert", "job4ontime"), g("Bankrückstand beglichen", "bank4"), g("Nachtduell gewonnen", "rival4", "gewonnen")];
+    case 5:
+      return [g("Qualifikation auf dem Podium", "quali5", "qualifiziert"), g("Saisonfinale gewonnen", "rival5", "Pokal!")];
+  }
   const et = c.best.etS;
   return [
-    { label: "Viertelmeile unter 19,5 s", done: et !== null && et < 19.5, progress: et === null ? "noch keine Zeit" : `Bestzeit ${et.toFixed(2).replace(".", ",")} s` },
-    { label: "Ersten Lieferauftrag erledigt", done: c.done.includes("job1"), progress: c.done.includes("job1") ? "erledigt" : "offen" },
-    { label: "Dennis schlagen", done: c.done.includes("rival1"), progress: c.done.includes("rival1") ? "geschlagen" : "offen" },
+    { label: "Viertelmeile unter 19,5 s", done: et !== null && et < 19.5, progress: et === null ? "noch keine Zeit" : `Bestzeit ${de(et)} s` },
+    g("Ersten Lieferauftrag erledigt", "job1"),
+    g("Dennis schlagen", "rival1", "geschlagen"),
   ];
 }
 
-/** Objectives currently open (their prerequisite done, themselves not yet). */
+/** Objectives currently open (their chapter reached, their prerequisite done, themselves not yet). */
 export function openObjectives(c: CareerState): Objective[] {
-  return CHAPTER1.filter((o) => !c.done.includes(o.id) && (!o.after || c.done.includes(o.after)));
+  return chapterOf(c).objectives.filter((o) => !c.done.includes(o.id) && (!o.after || c.done.includes(o.after)));
 }
 
 export function unlocked(c: CareerState, id: string): boolean {
-  const o = CHAPTER1.find((x) => x.id === id);
-  return !!o && (!o.after || c.done.includes(o.after));
+  const o = findObjective(id);
+  return !!o && objectiveChapter(id) <= c.chapter && (!o.after || c.done.includes(o.after));
 }
+
+/** Tuning stages by chapter (unlocks): Stage 1 from the start, Stage 2 from chapter 2, Stage 3 from chapter 4. */
+export const STAGE_CHAPTER: Record<1 | 2 | 3, number> = { 1: 1, 2: 2, 3: 4 };
 
 // --- events -------------------------------------------------------------------------------------------------------
 
 export interface RaceEvent {
   id: string;
-  type: "drag" | "vmax";
+  type: RaceType;
   title: string;
   where: string;
   purse: number;
   entry: number;
+  /** From this chapter on (default 1). */
+  chapter?: number;
+  /** Hill climb: distance, m (default HILL_DIST_M). */
+  distM?: number;
+  /** Wet road (chapter 5 qualifying). */
+  surface?: "wet";
   /** Heads-up against the rival (one opponent with an index handicap start). */
-  rival?: { name: string; carId: string; reactionS: number; shiftShare: number };
+  rival?: { name: string; carId: string; reactionS: number; shiftShare: number; ecoKmh?: number };
   /** Objective this event fulfils. */
   objective?: string;
+  /** The objective needs at least this place (default: finished; a rival race: won). */
+  needPlace?: number;
 }
+
+const DENNIS = { name: "Dennis", reactionS: 0.32, shiftShare: 0.95 };
 
 export const EVENTS: RaceEvent[] = [
   { id: "drag1", type: "drag", title: "Freitagabend-Viertelmeile", where: "Alter Flugplatz, Index-Klasse", purse: 300, entry: 30, objective: "drag1" },
   { id: "vmax1", type: "vmax", title: "Vmax auf der Startbahn", where: "Alter Flugplatz, 3 km Gerade, Index-Klasse", purse: 240, entry: 30 },
   {
     id: "rival1", type: "drag", title: "Duell gegen Dennis", where: "Alter Flugplatz, Viertelmeile, Vorgabe nach Index", purse: 250, entry: 0,
-    rival: { name: "Dennis", carId: "car-vw-golf6-tdi", reactionS: 0.32, shiftShare: 0.95 }, objective: "rival1",
+    rival: { ...DENNIS, carId: "car-vw-golf6-tdi" }, objective: "rival1",
+  },
+  { id: "hill2", type: "hill", chapter: 2, title: "Bergrennen-Training", where: "Alpenpass, 6 km, 6 Kurven, Index-Klasse", purse: 400, entry: 40, objective: "hill2" },
+  {
+    id: "rival2", type: "hill", chapter: 2, title: "Dennis am Berg", where: "Alpenpass, 6 km, Zeit nach Index", purse: 350, entry: 0,
+    rival: { ...DENNIS, carId: "car-vw-golf6-tdi" }, objective: "rival2",
+  },
+  { id: "eco3", type: "efficiency", chapter: 3, title: "Spritspar-Pokal", where: "Mittelgebirge, 6 km, Zeitlimit 7:10 min", purse: 300, entry: 20, objective: "eco3" },
+  {
+    id: "rival3", type: "efficiency", chapter: 3, title: "Verbrauchsduell gegen Dennis", where: "Mittelgebirge, 6 km, echte Liter", purse: 300, entry: 0,
+    rival: { ...DENNIS, carId: "car-vw-golf6-tdi", ecoKmh: 62 }, objective: "rival3",
+  },
+  {
+    id: "rival4", type: "vmax", chapter: 4, title: "Nachtduell auf der Startbahn", where: "Alter Flugplatz, 3 km, nachts, Index", purse: 500, entry: 0,
+    rival: { ...DENNIS, carId: "car-bmw-530d-e60" }, objective: "rival4",
+  },
+  { id: "quali5", type: "hill", chapter: 5, surface: "wet", title: "Qualifikation im Regen", where: "Alpenpass, 6 km, nass, Podium nötig", purse: 500, entry: 50, objective: "quali5", needPlace: 3 },
+  {
+    id: "rival5", type: "hill", chapter: 5, distM: 7500, title: "Saisonfinale Alpenpass", where: "Alpenpass, 7,5 km über die Passhöhe, Index", purse: 2000, entry: 0,
+    rival: { name: "Dennis", carId: "car-vw-golf7-gti", reactionS: 0.25, shiftShare: 0.97 }, objective: "rival5",
   },
 ];
 
-/** Events the player can enter now: Vmax once the first job paid, the others after their objective's prerequisite. */
+/** Events the player can enter now: from their chapter on; Vmax once the first job paid, the others after their objective's prerequisite. */
 export function eventOpen(c: CareerState, e: RaceEvent): boolean {
+  if ((e.chapter ?? 1) > c.chapter) return false;
   if (e.objective) return unlocked(c, e.objective);
   return c.done.includes("job1");
 }
 
+/** Whether a result fulfils the event's objective. */
+export function objectiveMet(e: RaceEvent, finished: boolean, place: number): boolean {
+  if (!finished) return false;
+  if (e.rival) return place === 1;
+  return place <= (e.needPlace ?? 99);
+}
+
 /** Delivery job of chapter 1: Ersatzteile über 4 km Mittelgebirge, stop at the customer. */
 export const JOB1 = { id: "job1", title: "Ersatzteile zu Autohaus Kemper", route: "hills" as const, distM: 4000, limitS: 300, budgetL: 0.5, pay: 220 };
+/** Delivery job of chapter 4: cheese from the alp, 3 km down the 8 % ramp ("Berg runter"), the brakes get hot. */
+export const JOB4 = { id: "job4", title: "Käse von der Alm", route: "downhill" as const, distM: 3000, limitS: 240, budgetL: 0.3, pay: 320 };
+export const JOBS = [JOB1, JOB4];
+export type Job = (typeof JOBS)[number];
+
+/** Jobs on offer: Gerd's delivery always, the alp from chapter 4. */
+export function jobsOpen(c: CareerState): Job[] {
+  return c.chapter >= 4 ? [JOB1, JOB4] : [JOB1];
+}
+
 /** The filling station: 1,2 km down the road, stop at the pump. */
 export const STATION_M = 1200;
 /** Stop window around a target: ± m and below km/h. */
@@ -429,3 +510,78 @@ export const STOP_WINDOW = { m: 40, kmh: 3 };
 export function atStop(posM: number, kmh: number, targetM: number): boolean {
   return Math.abs(posM - targetM) <= STOP_WINDOW.m && kmh < STOP_WINDOW.kmh;
 }
+
+// --- car dealer (Autohaus Kemper) -----------------------------------------------------------------------------------
+
+export interface StockCar {
+  id: string;
+  carId: string;
+  km: number;
+  cond: Record<Part, number>;
+  /** In stock from this chapter on. */
+  chapter: number;
+}
+
+const sc = (id: string, carId: string, km: number, e: number, c: number, t: number, b: number, chapter: number): StockCar => ({ id, carId, km, chapter, cond: { engine: e, clutch: c, tyres: t, brakes: b } });
+
+/** Used cars of the dealer by chapter (fixed, so every career sees the same stock). */
+export const DEALER_STOCK: StockCar[] = [
+  sc("s-golf6", "car-vw-golf6-tdi", 248_000, 72, 60, 55, 65, 1),
+  sc("s-116i", "car-bmw-116i-f20", 182_000, 80, 70, 60, 70, 1),
+  sc("s-a1", "car-audi-a1-8x-14tfsi", 140_000, 85, 80, 70, 75, 2),
+  sc("s-dc5", "car-honda-integra-dc5", 190_000, 70, 65, 50, 60, 2),
+  sc("s-e220d", "car-mercedes-e220d", 210_000, 85, 85, 80, 85, 3),
+  sc("s-lc120", "car-toyota-land-cruiser-120", 300_000, 65, 55, 60, 60, 3),
+  sc("s-gti", "car-vw-golf7-gti", 120_000, 90, 85, 80, 85, 4),
+  sc("s-530d", "car-bmw-530d-e60", 280_000, 70, 60, 65, 60, 4),
+  sc("s-sti", "car-subaru-impreza-sti", 150_000, 80, 70, 60, 70, 4),
+  sc("s-m3e46", "car-bmw-m3-e46", 160_000, 75, 70, 60, 70, 5),
+  sc("s-m3e92", "car-bmw-m3-e92", 110_000, 90, 85, 80, 85, 5),
+  sc("s-c6", "car-chevrolet-corvette-c6", 90_000, 90, 90, 80, 85, 5),
+];
+
+/** Dealer margins [S]: sells at market value +20 % (margin, preparation, warranty), buys at −25 % (trade-in). */
+export const DEALER_SELL = 1.2;
+export const DEALER_BUY = 0.75;
+
+export function stockAsCar(s: StockCar): CareerCar {
+  return { uid: s.id, carId: s.carId, km: s.km, fuelL: 10, stage: 0, cond: { ...s.cond } };
+}
+
+/** On offer: chapter reached, not bought yet (each car once: restoring and selling earns, but never in a loop). */
+export function dealerStock(c: CareerState): StockCar[] {
+  return DEALER_STOCK.filter((s) => s.chapter <= c.chapter && !c.done.includes(`buy:${s.id}`));
+}
+
+export function buyPrice(s: StockCar): number {
+  return round5(carValue(stockAsCar(s)) * DEALER_SELL);
+}
+
+export function sellPrice(car: CareerCar): number {
+  return round5(carValue(car) * DEALER_BUY);
+}
+
+/** Buys a stock car (it becomes the active one); false without the money or when it is gone. */
+export function buyCar(c: CareerState, s: StockCar): boolean {
+  const price = buyPrice(s);
+  if (c.money < price || !dealerStock(c).includes(s)) return false;
+  c.money -= price;
+  c.cars.push(stockAsCar(s));
+  c.done.push(`buy:${s.id}`);
+  c.active = s.id;
+  return true;
+}
+
+/** Sells one of the player's cars (never the last one); the active car moves on to another one. */
+export function sellCar(c: CareerState, uid: string): number {
+  const car = c.cars.find((x) => x.uid === uid);
+  if (!car || c.cars.length < 2) return 0;
+  const price = sellPrice(car);
+  c.money += price;
+  c.cars = c.cars.filter((x) => x !== car);
+  if (c.active === uid) c.active = c.cars[0]!.uid;
+  return price;
+}
+
+/** The dealer's test drive: 1,5 km on the flat, the stock car as it is (its wear acts on the physics, #191). */
+export const TEST_DRIVE = { route: "flat" as const, distM: 1500 };

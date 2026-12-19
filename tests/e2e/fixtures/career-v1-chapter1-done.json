@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "money": 2480,
+  "chapter": 1,
+  "done": ["tank1", "job1", "drag1", "rival1"],
+  "bet": 0,
+  "sideJobs": 0,
+  "active": "c1",
+  "best": { "etS": 19.32, "vmaxKmh": 151.4 },
+  "cars": [{ "uid": "c1", "carId": "car-citroen-c1-10", "km": 214061.4, "fuelL": 28.5, "stage": 1, "cond": { "engine": 57.6, "clutch": 33.8, "tyres": 100, "brakes": 44.1 } }]
+}

@@ -20,6 +20,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-19",
+    title: "Karriere: Kapitel 2–5, Bergrennen, Spritspar-Pokal, Autohaus; Verschleiß spürbar",
+    items: [
+      { kind: "neu", text: "Die Karriere geht weiter bis zum Saisonfinale am Alpenpass. Kapitel 2 „Die Passstraße“: Probefahrt im Autohaus und Bergrennen gegen Dennis. Kapitel 3 „Jeder Tropfen zählt“: Die Bank will 1500 €, du fährst den Spritspar-Pokal und das Verbrauchsduell. Kapitel 4 „Nightline“: Dennis' Vater will Heinz' Prüfstand kaufen, du lieferst Käse die Alm hinunter und fährst nachts Vmax gegen den 530d. Kapitel 5 „Alpenpass“: Qualifikation im Regen, Finale über die Passhöhe, Epilog. Deine Entscheidungen haben Folgen, z. B. billigere Reparaturen mit dem Prüfstand oder Heinz' letzte Reifen. Jedes Kapitel schaltet Rennen, Tuning-Stufen und neue Autos frei. Alte Spielstände laufen weiter.", refs: [42, 198] },
+      { kind: "neu", text: "Neue Rennarten: Bergrennen am Alpenpass (6 km, Kehren mit Tempolimit, zu schnell = 5 Strafsekunden, nass sind die Kurven enger) und Effizienz-Challenge (6 km mit Zeitlimit, wenigste Liter pro 100 km gewinnen, Strafe fürs Überziehen).", refs: [42, 198] },
+      { kind: "neu", text: "Autohaus Kemper: Gebrauchte kaufen und verkaufen, mit Probefahrt vorher. Der Händler verkauft mit Aufschlag und kauft unter Marktwert an, jedes Auto gibt es einmal.", refs: [42, 198] },
+      { kind: "geändert", text: "Verschleiß wirkt jetzt in der Fahrphysik: Ein müder Motor zieht schwächer, eine verschlissene Kupplung rutscht unter Last, alte Reifen haben weniger Grip und überhitzen schneller, verschlissene Bremsen bremsen schwächer und lassen heiß nach (Fading). Reparieren hilft sofort. Neue Autos in Sandbox und Bibliothek fahren wie bisher, und mit Realismus „aus“ spielt der Zustand keine Rolle.", refs: [191, 198] },
+    ],
+  },
+  {
     date: "2026-12-18",
     title: "E-Auto: Laden mit echter Ladekurve, Tesla-Spielchen",
     items: [
