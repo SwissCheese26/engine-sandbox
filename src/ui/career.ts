@@ -3,7 +3,7 @@
 // timing and opponents come from src/data/career-race.ts, the economy from src/data/career.ts.
 import type { EvConfig, Terrain } from "../core/index.ts";
 import {
-  CHAPTER1, EVENTS, JOB1, PARTS, PART_LABEL, SCENES, STATION_M, STOP_WINDOW, WHO, activeCar, atStop, carValue, chapterGoals,
+  CAREER_AMBIENT_C, CHAPTER1, EVENTS, packTempOf, JOB1, PARTS, PART_LABEL, SCENES, STATION_M, STOP_WINDOW, WHO, activeCar, atStop, carValue, chapterGoals,
   eventOpen, fuelCost, jobPay, libOf, loadCareer, newCareer, openObjectives, partPrice, prizeFor, repairAllCost, repairCost, saveCareer,
   maxBet, purseOf, settleSideJobs, sideJobAvailable, sideJobPay, stagePrice, stagePs, wearAfterRun, type CareerCar, type CareerState, type Part, type RaceEvent, type RunWear, type Scene,
 } from "../data/career.ts";
@@ -602,12 +602,13 @@ export class CareerScreen {
   private chargeStation(car: CareerCar, ev: EvConfig) {
     const c = this.c!;
     this.show(`<section class="plate pump"><h2>Ladesäule</h2><p class="pump__kind">Ladekurve wie im echten Auto: Ab 80 % wird es zäh.</p><div data-slot="charge"></div></section>`, "pump");
-    const panel = new ChargePanel({ ev, soc: car.soc ?? 0.2, tempC: 20, ambientC: 15, budgetEur: Math.max(0, c.money) });
+    const panel = new ChargePanel({ ev, soc: car.soc ?? 0.2, tempC: packTempOf(car), ambientC: CAREER_AMBIENT_C, budgetEur: Math.max(0, c.money) });
     this.body.querySelector("[data-slot=charge]")!.append(panel.el);
     requestAnimationFrame(() => panel.redraw());
     panel.onDone = (s) => {
       if (s) {
         car.soc = s.soc;
+        car.batteryC = s.tempC;
         this.pay(-Math.round(s.costEur * 100) / 100);
       }
       if ((car.soc ?? 0) >= 0.8) this.complete("tank1", () => this.hub());

@@ -21,6 +21,8 @@ export interface CareerCar {
   fuelL: number;
   /** Electric / plug-in car (#108): state of charge 0 … 1 (undefined = combustion, or full). */
   soc?: number;
+  /** Its pack temperature, °C, as the last drive or charge left it (undefined = at the ambient temperature). */
+  batteryC?: number;
   stage: TuningStage;
   /** Condition per part, % (100 = new). */
   cond: Record<Part, number>;
@@ -78,8 +80,9 @@ export function parseCareer(raw: unknown): CareerState | null {
       cc[p] = v;
     }
     const soc = x.soc === undefined ? undefined : num(x.soc, 0, 1);
-    if (soc === null) return null;
-    cars.push({ uid: x.uid, carId: lib.id, km, fuelL, ...(soc === undefined ? {} : { soc }), stage: stage as TuningStage, cond: cc });
+    const batteryC = x.batteryC === undefined ? undefined : num(x.batteryC, -40, 80);
+    if (soc === null || batteryC === null) return null;
+    cars.push({ uid: x.uid, carId: lib.id, km, fuelL, ...(soc === undefined ? {} : { soc }), ...(batteryC === undefined ? {} : { batteryC }), stage: stage as TuningStage, cond: cc });
   }
   if (!cars.length || !cars.some((c) => c.uid === r.active)) return null;
   const best = (r.best && typeof r.best === "object" ? r.best : {}) as Record<string, unknown>;
@@ -267,6 +270,14 @@ export function maxBet(c: CareerState, bet: number): number {
 }
 
 /** Fuel bill, € (price per litre from the settings). */
+/** Outside temperature in the career world, °C (the career drives use the sandbox default). */
+export const CAREER_AMBIENT_C = 20;
+
+/** Pack temperature to start a charging session with: as the car left it, else the ambient temperature (#108). */
+export function packTempOf(car: CareerCar): number {
+  return car.batteryC ?? CAREER_AMBIENT_C;
+}
+
 export function fuelCost(litres: number, pricePerL: number): number {
   return Math.round(Math.max(0, litres) * pricePerL * 100) / 100;
 }

@@ -17,3 +17,12 @@ describe("Akku vorheizen UI (#145)", () => {
     expect(t?.severity).toBe("info");
   });
 });
+
+// review #197: Plaid streaks only on really hard launches, stronger with the acceleration
+import { plaidStrength } from "../../src/ui/ev-panel.ts";
+test("Plaid streaks: none up to 0.8 g, full from 1.4 g", () => {
+  expect(plaidStrength(0.75)).toBe(0);
+  expect(plaidStrength(0.8)).toBe(0);
+  expect(plaidStrength(1.1)).toBeCloseTo(0.5, 5);
+  expect(plaidStrength(2)).toBe(1);
+});

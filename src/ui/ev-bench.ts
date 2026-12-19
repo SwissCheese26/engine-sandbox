@@ -275,7 +275,7 @@ export class EvBench {
   }
 }
 
-/** Rainbow Road on/off (5 taps on the E-Tuner title or typing "rainbow" in the sandbox); returns the new state. */
+/** Rainbow Road on/off (5 taps on the E-Tuner title; no typed code, it would fire game keys); returns the new state. */
 export function toggleRainbow(): boolean {
   const on = !getSettings().rainbowRoad;
   setSettings({ rainbowRoad: on });

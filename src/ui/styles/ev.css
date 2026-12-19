@@ -528,7 +528,7 @@
 .evmode__cheetah[hidden] {
   display: none;
 }
-/* Plaid streaks: radial speed lines for ≈ 0.7 s on a hard launch, never captures input */
+/* Plaid streaks: radial speed lines on a launch above 0.8 g, stronger and longer up to 1.4 g; never captures input */
 .plaid-fx {
   position: fixed;
   inset: 0;
@@ -542,11 +542,11 @@
   mask: radial-gradient(circle at 50% 55%, transparent 0 22%, #000 60%);
 }
 .plaid-fx.is-on {
-  animation: plaid-fx 0.7s ease-out;
+  animation: plaid-fx var(--plaid-s, 0.7s) ease-out;
 }
 @keyframes plaid-fx {
   0% { opacity: 0; transform: scale(1.15); }
-  20% { opacity: 1; }
+  20% { opacity: var(--plaid-k, 1); }
   100% { opacity: 0; transform: scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {

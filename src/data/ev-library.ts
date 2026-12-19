@@ -179,8 +179,10 @@ export const EV_CHARGING: Record<string, EvChargeSpec & { chargeFactory: { min10
   "ev-tesla-model-x-plaid": { dcPeakKw: 250, acKw: 11, curve: [[0, 0.9], [0.05, 1], [0.18, 1], [0.35, 0.71], [0.5, 0.54], [0.6, 0.45], [0.7, 0.34], [0.8, 0.26], [0.9, 0.15], [1, 0.04]], chargeFactory: { min10to80: 32, source: "wie Model S Plaid, schwerer, flachere Kurve [S]" } },
   // Model Y (≈ 79 kWh net, 400 V): V3 peak 250 kW only at low SoC, ≈ 27 min 10–80 % [S]
   "ev-tesla-model-y-performance": { dcPeakKw: 250, acKw: 11, curve: [[0, 0.95], [0.05, 1], [0.15, 1], [0.3, 0.76], [0.5, 0.52], [0.6, 0.44], [0.7, 0.35], [0.8, 0.27], [0.9, 0.15], [1, 0.04]], chargeFactory: { min10to80: 27, source: "Tesla V3 250 kW; 10–80 % ≈ 27 min (Fastned/ev-database.org Model Y LR) [S]" } },
-  // Lucid Air Sapphire: 924 V class, 300 kW; evkx.net curve 10 %: 318 kW … 50 %: 170 … 80 %: 112 … 90 %: 77 kW, 28 min
-  "ev-lucid-air-sapphire": { dcPeakKw: 318, acKw: 19.2, boostKw: 100, curve: [[0, 0.9], [0.1, 1], [0.2, 0.91], [0.3, 0.79], [0.4, 0.65], [0.5, 0.53], [0.6, 0.42], [0.7, 0.44], [0.8, 0.35], [0.9, 0.24], [1, 0.05]], chargeFactory: { min10to80: 28, source: "evkx.net Lucid Air Sapphire: 300 kW, 10–80 % 28 min; Booster an 400-V-Säulen (Wunderbox) [S]" } },
+  // Lucid Air Sapphire: 924 V class, 300 kW; evkx.net curve 10 %: 318 kW … 50 %: 170 … 80 %: 112 … 90 %: 77 kW, 28 min.
+  // evkx.net lists 134 kW at 60 % and 140 kW at 70 % (a measurement step, likely cell balancing); smoothed here to a
+  // monotonic taper (0.43 / 0.41 × 318 kW) with the same energy over 60 … 70 % [S]
+  "ev-lucid-air-sapphire": { dcPeakKw: 318, acKw: 19.2, boostKw: 100, curve: [[0, 0.9], [0.1, 1], [0.2, 0.91], [0.3, 0.79], [0.4, 0.65], [0.5, 0.53], [0.6, 0.43], [0.7, 0.41], [0.8, 0.35], [0.9, 0.24], [1, 0.05]], chargeFactory: { min10to80: 28, source: "evkx.net Lucid Air Sapphire: 300 kW, 10–80 % 28 min; Booster an 400-V-Säulen (Wunderbox) [S]" } },
   // ID.3 Pro Performance (58 kWh net): 100 kW to ≈ 30 %, ≈ 50 kW at 70–81 %, 25 kW at 94 % (InsideEVs ladekurve)
   "ev-vw-id3-pro-performance": { dcPeakKw: 100, acKw: 11, curve: [[0, 0.9], [0.05, 1], [0.3, 1], [0.5, 0.88], [0.7, 0.58], [0.81, 0.56], [0.9, 0.41], [0.94, 0.29], [1, 0.05]], chargeFactory: { min10to80: 32, source: "InsideEVs.de ID.3 Pro Ladekurve (100 kW bis 30 %, Ø 70 kW 20–80 %) [S für 10–80 %]" } },
   // ID.4 GTX (77 kWh net, 2021–23): 125 kW, later 135 kW; ≈ 33 min 10–80 % [S]

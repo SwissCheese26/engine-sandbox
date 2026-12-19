@@ -323,7 +323,9 @@ bezahlt wird die Energie an der Säule.
 ### 7.4 Vorspulen
 
 Die Sitzung rechnet in 1-s-Schritten; die Anzeige läuft im Zeitraffer. „Vorspulen“ rechnet dasselbe Modell bis zum
-Ziel durch und setzt Zeit, Energie, Kosten und Temperatur auf das integrierte Ergebnis.
+Ziel durch und setzt Zeit, Energie, Kosten und Temperatur auf das integrierte Ergebnis. Nach „Fertig“ bekommt die Fahrt
+SoC und Akkutemperatur der Sitzung (`setSoc(soc, tempC)`): Ein frisch schnellgeladener Akku startet warm. Die Karriere
+merkt sich die Packtemperatur je Auto (`CareerCar.batteryC`) und startet die nächste Sitzung damit.
 
 ### 7.5 Daten je Auto
 
@@ -334,7 +336,7 @@ Ziel: 10 → 80 % mit vorgeheiztem Akku (40 °C) an der passenden Säule, Tolera
 | Model S LR / Plaid | 250 kW | ev-database.org Model S Plaid: 250 kW, Ø 140 kW, 30 min | 30 min | 30 min |
 | Model X Plaid | 250 kW | wie S, flachere Kurve [S] | ≈ 32 min [S] | 32 min |
 | Model Y Performance | 250 kW | Fastned/ev-database.org Model Y LR [S] | ≈ 27 min | 27 min |
-| Lucid Air Sapphire | 318 kW | evkx.net: 10 % 318 kW, 50 % 170, 80 % 112, 90 % 77; 28 min | 28 min | 28 min |
+| Lucid Air Sapphire | 318 kW | evkx.net: 10 % 318 kW, 50 % 170, 80 % 112, 90 % 77; 28 min (Stufe 134 → 140 kW bei 60 … 70 % geglättet [S]) | 28 min | 28 min |
 | ID.3 Pro Performance | 100 kW | InsideEVs.de: 100 kW bis 30 %, ≈ 50 kW bei 70 … 81 % | ≈ 32 min [S] | 33 min |
 | ID.4 GTX (Gen 1) | 125 kW | VW 125 kW; ev-database.org MY24 (175 kW) 30 min | ≈ 33 min [S] | 34 min |
 

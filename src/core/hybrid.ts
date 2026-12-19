@@ -95,8 +95,8 @@ export class HybridSimulator extends EvSimulator {
   }
 
   /** State of charge, kept inside the strategy's window [socMin, socMax] (charging a plug-in, a new car). */
-  override setSoc(soc: number) {
-    super.setSoc(clamp(fin(soc, this.hy.socMax), this.hy.socMin, this.hy.socMax));
+  override setSoc(soc: number, tempC?: number) {
+    super.setSoc(clamp(fin(soc, this.hy.socMax), this.hy.socMin, this.hy.socMax), tempC);
   }
 
   /** Usable state of charge 0 … 1 of the window, as the car shows it (gross SoC: `battery.soc`). */

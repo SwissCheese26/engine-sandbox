@@ -82,3 +82,23 @@ describe("session", () => {
     expect(b.points.length).toBeGreaterThan(20);
   });
 });
+
+// review #197: the pack leaves the charger warm; setSoc(soc, tempC) hands that to the drive (electric.md §7.4)
+import { EvSimulator, defaultInputs } from "../../src/core/index.ts";
+describe("charge result into the drive", () => {
+  test("setSoc keeps the charged pack temperature through the first step", () => {
+    const ev = evOf("ev-tesla-model-s-plaid");
+    const r = simulateCharge(ev, "sc-v3", 0.1, 0.8, 0, 0);
+    expect(r.tempC).toBeGreaterThan(15);
+    const sim = new EvSimulator(structuredClone(ev));
+    sim.setSoc(r.soc, r.tempC);
+    sim.step(1 / 60, { ...defaultInputs(), ambientC: 0 });
+    expect(sim.state.ev!.batteryC).toBeCloseTo(r.tempC, 0);
+    expect(sim.state.ev!.soc).toBeCloseTo(0.8, 2);
+    // without a temperature the first step still starts at the ambient temperature
+    const cold = new EvSimulator(structuredClone(ev));
+    cold.setSoc(0.8);
+    cold.step(1 / 60, { ...defaultInputs(), ambientC: 0 });
+    expect(cold.state.ev!.batteryC).toBeCloseTo(0, 0);
+  });
+});

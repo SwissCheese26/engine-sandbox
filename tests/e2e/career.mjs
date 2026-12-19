@@ -60,11 +60,14 @@ export async function careerChecks({ browser, base, outDir, failures, errors, la
       c.cars[0].fuelL = 20;
       localStorage.setItem("pruefzelle.career", JSON.stringify(c));
     });
-    await page.goto(base + "#menu");
+    // reload after setting storage (review #197): a hash change alone may keep the old career in memory
     await page.goto(base + "#career");
+    await page.reload({ waitUntil: "load" });
+    await page.waitForSelector("[data-act=races]");
     // red light: on the gas during the ambers
     let m0 = await money(page);
     await page.click("[data-act=races]");
+    await page.waitForSelector("[data-ev=drag1]", { timeout: 15000 });
     await page.click("[data-ev=drag1]");
     await stage(page, viewport, design);
     await page.waitForFunction(() => document.querySelector(".rhud__tree i.on"), null, { timeout: 8000 });
@@ -78,6 +81,7 @@ export async function careerChecks({ browser, base, outDir, failures, errors, la
 
     m0 = await money(page);
     await page.click("[data-act=races]");
+    await page.waitForSelector("[data-ev=drag1]", { timeout: 15000 });
     await page.click("[data-ev=drag1]");
     await stage(page, viewport, design);
     await page.waitForFunction(() => document.querySelector(".rhud__tree i.g.on"), null, { timeout: 8000 });

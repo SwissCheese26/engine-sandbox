@@ -43,7 +43,7 @@ export class EvStatus {
   onFastForward: () => void = () => {};
   /** Tesla-Spielchen (#108): "Pupsen" pressed (Furz-Modus on); a hard launch (Plaid streaks, see plaidFx). */
   onFart: () => void = () => {};
-  onHardLaunch: () => void = () => {};
+  onHardLaunch: (g: number) => void = () => {};
   private fartBtn!: HTMLButtonElement;
   private cheetah!: HTMLElement;
   private lastV = 0;
@@ -191,9 +191,10 @@ export class EvStatus {
     const dt = (now - this.lastT) / 1000;
     if (dt > 0.03 && dt < 0.5) {
       const a = ((speedKmh - this.lastV) / 3.6) / dt;
-      if (a > 6 && speedKmh < 150 && now - this.launchT > 1500) {
+      // only really hard launches (review #197): above 0.8 g; strength grows to 1.4 g
+      if (a > 0.8 * G && speedKmh < 150 && now - this.launchT > 1500) {
         this.launchT = now;
-        this.onHardLaunch();
+        this.onHardLaunch(a / G);
       }
     }
     if (dt > 0.03 || dt < 0) {
@@ -225,8 +226,20 @@ export function flowText(hy: NonNullable<EngineState["hybrid"]>): string {
   return parts.length ? parts.join(" · ") : "–";
 }
 
-/** Plaid/Ludicrous streaks (#108): a brief speed-streak overlay; only with "Effekte" on and without reduced motion. */
-export function plaidFx(): void {
+const G = 9.81;
+
+/** Streak strength 0 … 1 for a launch of `g` (0.8 g → 0, 1.4 g and more → 1). */
+export function plaidStrength(g: number): number {
+  return clamp01((g - 0.8) / 0.6);
+}
+
+/**
+ * Plaid/Ludicrous streaks (#108): a brief speed-streak overlay whose strength and length follow the acceleration; only
+ * with "Effekte" on and without reduced motion.
+ */
+export function plaidFx(g: number): void {
+  const k = plaidStrength(g);
+  if (k <= 0) return;
   if (!getSettings().effects || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   let el = document.querySelector<HTMLElement>(".plaid-fx");
   if (!el) {
@@ -236,6 +249,8 @@ export function plaidFx(): void {
     document.body.append(el);
   }
   el.classList.remove("is-on");
+  el.style.setProperty("--plaid-k", (0.35 + 0.65 * k).toFixed(2));
+  el.style.setProperty("--plaid-s", `${(0.45 + 0.45 * k).toFixed(2)}s`);
   void el.offsetWidth;
   el.classList.add("is-on");
 }

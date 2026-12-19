@@ -3,7 +3,7 @@
 import { BRAKE_MAX_G, EngineSimulator, EvSimulator, HYBRID_MODES, HybridSimulator, TERRAIN_LABELS, powerVmaxKmh, hybridModes, VehicleSystems, defaultInputs, evPackKwh, evRpmVmaxKmh, summarize } from "../core/index.ts";
 import { RangeEstimator, packKwhLeft, ratedLPer100 } from "./range-estimator.ts";
 import type { EvConfig, EvDriveMode, HybridConfig, HybridMode } from "../core/index.ts";
-import { EvBench, toggleRainbow } from "./ev-bench.ts";
+import { EvBench } from "./ev-bench.ts";
 import { EvStatus, plaidFx } from "./ev-panel.ts";
 import { ChargeDialog } from "./charge-panel.ts";
 import { playFart } from "./sound-bridge.ts";
@@ -537,19 +537,10 @@ export class App {
     const fart = () => playFart(this.console.muted || !getSettings().sound ? 0 : getSettings().volume);
     this.evPanel.onFart = fart;
     this.evPanel.onHardLaunch = plaidFx;
-    let eggKeys = "";
     document.addEventListener(
       "keydown",
       (e) => {
         const t = e.target as HTMLElement | null;
-        const t0 = e.target as HTMLElement | null;
-        if (e.key.length === 1 && !t0?.closest("input, select, textarea")) {
-          eggKeys = (eggKeys + e.key.toLowerCase()).slice(-7);
-          if (eggKeys === "rainbow" && this.evSim) {
-            eggKeys = "";
-            this.announce(toggleRainbow() ? "Rainbow Road an. Schau auf den E-Tacho." : "Rainbow Road aus.");
-          }
-        }
         if (this.paused || e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.key !== "f" && e.key !== "F")) return;
         if (!this.evSim || !getSettings().fartMode || t?.closest("input, select, textarea")) return;
         e.preventDefault();
@@ -567,7 +558,7 @@ export class App {
         .open({ ev: sim.ev, soc: ev.soc, tempC: ev.batteryC, ambientC: this.inputs.ambientC, targets: hy ? [{ label: "Voll", soc: hy.socMax }] : undefined })
         .then((r) => {
           if (!r) return;
-          sim.setSoc(r.soc);
+          sim.setSoc(r.soc, r.tempC);
           this.announce(`Geladen auf ${Math.round(r.soc * 100)} %: ${fmt(r.gridKwh, 1)} kWh in ${Math.round(r.t / 60)} Minuten, ${fmt(r.costEur, 2)} Euro.`);
         });
     };
