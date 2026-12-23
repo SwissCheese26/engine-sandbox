@@ -20,6 +20,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-23",
+    title: "Karriere: eigene Welt, Startauto-Wahl, Fortschritt bleibt",
+    items: [
+      { kind: "behoben", text: "Sandbox und Karriere sind streng getrennt: Achsübersetzung, Gänge, Reifen, Tuning oder Antriebstausch aus der Sandbox landen nicht mehr im Karriere-Auto (der C1 fuhr 100 km/h im ersten Gang). Beide laufen parallel, keins setzt das andere zurück.", refs: [199, 200] },
+      { kind: "geändert", text: "In der Karriere gibt es keine freien Regler mehr: Werkbank, Getriebe, Achsübersetzung, Vmax-Begrenzer, Reifen, Umwelt und Assistenten sind dort gesperrt. Das Auto ändern nur Teile, die du in der Werkstatt kaufst. Der Realismus ist der der Karriere.", refs: [199, 200] },
+      { kind: "neu", text: "Neue Karriere: Du wählst dein Startauto aus drei alten Kisten von Onkel Heinz, dem sparsamen C1, dem Golf TDI oder dem 116i mit Heckantrieb. Jede hat eigenen Verschleiß und einen eigenen Spruch von Gerd.", refs: [199, 200] },
+      { kind: "behoben", text: "Lieferaufträge: Kurz vor und hinter dem Kunden zeigt das HUD jetzt immer die Meter. Anhalten bis 75 m vor oder hinter der Tür zählt. Bisher passierte beim Halten daneben einfach nichts.", refs: [199, 200] },
+      { kind: "geändert", text: "Abbrechen kostet nichts mehr: Getankte Liter sind gebucht, sobald du den Zapfhahn loslässt, und du bleibst an der Zapfsäule. Eine angefangene Fahrt zur Tankstelle oder Lieferung geht an derselben Stelle weiter, auch nach dem Neuladen. Alte Spielstände behalten Geld und Fortschritt.", refs: [199, 200] },
+    ],
+  },
+  {
     date: "2026-12-19",
     title: "Karriere: Kapitel 2–5, Bergrennen, Spritspar-Pokal, Autohaus; Verschleiß spürbar",
     items: [
