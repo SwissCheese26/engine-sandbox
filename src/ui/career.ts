@@ -5,7 +5,7 @@
 import type { EvConfig, Terrain } from "../core/index.ts";
 import {
   CAREER_AMBIENT_C, CHAPTERS, START_CARS, introScene, EVENTS, JOB1, PARTS, PART_LABEL, SCENES, STAGE_CHAPTER, STATION_M, TEST_DRIVE, WHO, activeCar, advanceChapter, applyChoice, atStop,
-  buyCar, buyPrice, stopHint, carValue, chapterGoals, chapterOf, dealerStock, eventOpen, fuelCost, jobPay, jobsOpen, libOf, loadCareer, maxBet, newCareer,
+  buyCar, buyPrice, stopHint, findTrip, keepTrip, clearTrip, resumePos, CAREER_FUEL_PRICE, carValue, chapterGoals, chapterOf, dealerStock, eventOpen, fuelCost, jobPay, jobsOpen, libOf, loadCareer, maxBet, newCareer,
   markIntroSeen, objectiveMet, openObjectives, packTempOf, pendingIntro, recordWin, partPrice, physicsCondition, prizeFor, purseOf, repairAllCost, repairCost, repairDiscount, saveCareer, sceneFor,
   seasonDone, sellCar, sellPrice, settleSideJobs, sideJobAvailable, sideJobPay, stagePrice, stagePs, stockAsCar, wearAfterRun,
   type CareerCar, type CareerState, type Job, type Part, type RaceEvent, type RunWear, type Scene, type StockCar,
@@ -22,7 +22,6 @@ import { mountApp, type App } from "./app.ts";
 import { fmt } from "./format.ts";
 import { ChargePanel } from "./charge-panel.ts";
 import { setPendingSetup } from "./sandbox-setup.ts";
-import { getSettings } from "./settings.ts";
 import { enterCareerScope } from "./game-storage.ts";
 
 const eur = (v: number) => `${Math.round(v).toLocaleString("de-DE")} €`;
@@ -217,7 +216,7 @@ export class CareerScreen {
         <div class="garage__doors">
           ${door("races", "Rennen", types || "Viertelmeile, Vmax, Duell", hot("races"))}
           ${door("shop", "Werkstatt", `Reparatur ${eur(repairAllCost(car, disc))}, Tuning`)}
-          ${door("station", "Tankstelle", c.at === "station" ? "Du stehst an der Zapfsäule" : c.trip?.kind === "station" ? `unterwegs, noch ${fmt(Math.max(0, STATION_M - c.trip.posM) / 1000, 1)} km` : `${fmt(STATION_M / 1000, 1)} km die Straße runter`, hot("station"))}
+          ${door("station", "Tankstelle", c.at === "station" ? "Du stehst an der Zapfsäule" : findTrip(c, "station") ? `unterwegs, noch ${fmt(Math.max(0, STATION_M - findTrip(c, "station")!.posM) / 1000, 1)} km` : `${fmt(STATION_M / 1000, 1)} km die Straße runter`, hot("station"))}
           ${door("jobs", "Jobs", jobsOpen(c).length > 1 ? "Lieferfahrten, Alm" : "Lieferfahrten", hot("jobs"))}
           ${door("dealer", "Autohaus", `Kemper: ${dealerStock(c).length} Autos, Probefahrt`, hot("dealer"))}
         </div>
@@ -296,7 +295,7 @@ export class CareerScreen {
         <p>${j === JOB1 ? `${fmt(j.distM / 1000)} km durchs Mittelgebirge. Beim Kunden anhalten.` : `${fmt(j.distM / 1000)} km bergab, 8 % Gefälle. Unten beim Käser anhalten. Schone die Bremsen.`}</p>
         <p class="num">Zeit bis ${mmss(j.limitS)} min · Sprit bis ${fmt(j.budgetL, 1)} l · Lohn ${eur(j.pay)}</p>
         <p>${first ? "Auftrag für das Kapitel." : "Wiederholbar: Es gibt immer was zu liefern."}</p>
-        <button type="button" class="btn btn--primary" data-job="${j.id}">${c.trip?.jobId === j.id ? `Weiterfahren (noch ${fmt(Math.max(0, j.distM - c.trip.posM))} m)` : "Losfahren"}</button>
+        <button type="button" class="btn btn--primary" data-job="${j.id}">${findTrip(c, "job", j.id) ? `Weiterfahren (noch ${fmt(Math.max(0, j.distM - resumePos(findTrip(c, "job", j.id)!.posM, j.distM)))} m)` : "Losfahren"}</button>
       </section>`;
     }).join("");
     this.show(`${this.back()}<h2 class="career__h">Jobs</h2>${rows}`, "jobs");
@@ -521,7 +520,9 @@ export class CareerScreen {
     if (visit !== this.visit) return;
     if (e?.entry) this.pay(-e.entry);
     // a station run or job left half-way goes on where it stopped (#199); any other drive leaves the pump
-    const resume = c.trip && c.trip.kind === kind && (kind === "station" || c.trip.jobId === job?.id) ? c.trip : null;
+    const saved = kind === "station" || kind === "job" ? findTrip(c, kind, job?.id) : undefined;
+    // a bit before the stop at the latest: the last metres are driven and braked again (review #200)
+    const resume = saved ? { ...saved, posM: resumePos(saved.posM, kind === "job" ? job!.distM : STATION_M) } : null;
     if (kind !== "test") c.at = "garage";
     const route: Terrain = kind === "job" ? job!.route : kind === "station" || kind === "test" ? "flat" : kind === "hill" ? HILL_ROUTE : kind === "efficiency" ? ECO.route : "static";
     const host = document.createElement("div");
@@ -742,8 +743,8 @@ export class CareerScreen {
       car.fuelL = d.tank.levelL;
       // a station run or job left half-way: where it got to, its time and fuel; arrived: done (#199)
       if (kind === "station" || kind === "job") {
-        if (aborted) c.trip = { kind, ...(job ? { jobId: job.id } : {}), posM: resume && !placed ? resume.posM : Math.max(0, d.state.positionM ?? 0), timeS: t, fuelUsedL };
-        else delete c.trip;
+        if (aborted) keepTrip(c, { kind, ...(job ? { jobId: job.id } : {}), posM: resume && !placed ? resume.posM : Math.max(0, d.state.positionM ?? 0), timeS: t, fuelUsedL });
+        else clearTrip(c, kind, job?.id);
       }
       if (kind === "station" && !aborted) c.at = "station";
       this.stopDrive();
@@ -769,7 +770,8 @@ export class CareerScreen {
     if (ev && (!lib.setup.hybrid || lib.setup.hybrid.plugIn) && (car.soc !== undefined || !lib.engineId)) return this.chargeStation(car, ev);
     const cap = lib.setup.tankL ?? 50;
     const fuel = libraryConfig(lib.engineId).fuel === "diesel" ? "diesel" : "petrol";
-    const price = getSettings().fuelPrice[fuel];
+    // the career's own prices, not the Sandbox setting (review #200)
+    const price = CAREER_FUEL_PRICE[fuel];
     this.show(`
       <section class="plate pump">
         <h2>Tankstelle</h2>

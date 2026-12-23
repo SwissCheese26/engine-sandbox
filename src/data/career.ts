@@ -50,8 +50,8 @@ export interface CareerState {
   v: 3;
   /** Where the player stands (default the workshop). */
   at: CareerSpot;
-  /** A station run or job left half-way, resumed at its position. */
-  trip?: CareerTrip;
+  /** Station runs and jobs left half-way, one per destination, each resumed at its position. */
+  trips: CareerTrip[];
   money: number;
   chapter: number;
   /** Done objectives and seen scenes (ids). */
@@ -106,7 +106,7 @@ export const START_CARS: StartCar[] = [
 export function newCareer(startId = "c1"): CareerState {
   const s = START_CARS.find((x) => x.id === startId) ?? START_CARS[0]!;
   return {
-    v: 3, at: "garage", money: START_MONEY, chapter: 1, done: [], bet: 0, sideJobs: 0, best: { etS: null, vmaxKmh: null, hillS: null, ecoPer100: null }, active: s.id,
+    v: 3, at: "garage", trips: [], money: START_MONEY, chapter: 1, done: [], bet: 0, sideJobs: 0, best: { etS: null, vmaxKmh: null, hillS: null, ecoPer100: null }, active: s.id,
     cars: [{ uid: s.id, carId: s.carId, km: s.km, fuelL: s.fuelL, stage: 0, cond: { ...s.cond } }],
   };
 }
@@ -122,6 +122,41 @@ export function introScene(c: CareerState): Scene {
 export function startCarOf(c: CareerState): StartCar {
   return START_CARS.find((s) => s.carId === c.cars[0]?.carId) ?? START_CARS[0]!;
 }
+
+/** One trip per destination: the station run, or a job by its id. */
+export function tripKey(t: Pick<CareerTrip, "kind" | "jobId">): string {
+  return t.kind === "job" ? `job:${t.jobId}` : t.kind;
+}
+
+export function findTrip(c: CareerState, kind: CareerTrip["kind"], jobId?: string): CareerTrip | undefined {
+  return c.trips.find((t) => tripKey(t) === tripKey({ kind, jobId }));
+}
+
+/** Keeps a trip left half-way (replaces the earlier one to the same destination). */
+export function keepTrip(c: CareerState, t: CareerTrip) {
+  c.trips = [...c.trips.filter((x) => tripKey(x) !== tripKey(t)), t];
+}
+
+/** Arrived: only this destination's trip is done, the others stay (review #200). */
+export function clearTrip(c: CareerState, kind: CareerTrip["kind"], jobId?: string) {
+  c.trips = c.trips.filter((x) => tripKey(x) !== tripKey({ kind, jobId }));
+}
+
+/** A resumed drive starts at least this far before its stop, so it still has to be driven up to and braked (review #200). */
+export const RESUME_BEFORE_M = 200;
+
+export function resumePos(posM: number, targetM: number): number {
+  return Math.max(0, Math.min(posM, targetM - RESUME_BEFORE_M));
+}
+
+/**
+ * Fixed fuel prices of the career world, €/l [S: ADAC Kraftstoffpreise, German average December 2026 rounded]; the
+ * Sandbox setting does not apply (review #200).
+ */
+export const CAREER_FUEL_PRICE = { diesel: 1.65, petrol: 1.75 } as const;
+
+/** Where a save that could not be read is kept before a new career overwrites it. */
+export const CAREER_BACKUP_KEY = "pruefzelle.careerBackup";
 
 function parseTrip(t: unknown): CareerTrip | undefined {
   if (!t || typeof t !== "object") return undefined;
@@ -174,9 +209,12 @@ export function parseCareer(raw: unknown): CareerState | null {
   if (!cars.length || !cars.some((c) => c.uid === r.active)) return null;
   const best = (r.best && typeof r.best === "object" ? r.best : {}) as Record<string, unknown>;
   const done = (r.done as unknown[]).filter((d): d is string => typeof d === "string");
-  const trip = parseTrip(r.trip);
+  // early v3 saves had one trip
+  const rawTrips = Array.isArray(r.trips) ? (r.trips as unknown[]) : r.trip ? [r.trip] : [];
+  const trips: CareerTrip[] = [];
+  for (const t of rawTrips.map(parseTrip)) if (t && !trips.some((x) => tripKey(x) === tripKey(t))) trips.push(t);
   return {
-    v: 3, at: r.at === "station" ? "station" : "garage", ...(trip ? { trip } : {}), money, bet, sideJobs: Math.floor(sideJobs), cars, active: r.active as string, done,
+    v: 3, at: r.at === "station" ? "station" : "garage", trips, money, bet, sideJobs: Math.floor(sideJobs), cars, active: r.active as string, done,
     chapter: r.v === 1 && chapter === 1 && done.includes("rival1") ? 2 : Math.floor(chapter),
     best: { etS: num(best.etS, 0, 999), vmaxKmh: num(best.vmaxKmh, 0, 999), hillS: num(best.hillS, 0, 9999), ecoPer100: num(best.ecoPer100, 0, 99) },
   };
@@ -192,11 +230,22 @@ const store = (): Store | null => {
 };
 
 export function loadCareer(st: Store | null = store()): CareerState | null {
+  const raw = st?.getItem(CAREER_KEY) ?? null;
+  let c: CareerState | null = null;
   try {
-    return parseCareer(JSON.parse(st?.getItem(CAREER_KEY) ?? "null"));
+    c = parseCareer(JSON.parse(raw ?? "null"));
   } catch {
-    return null;
+    c = null;
   }
+  // a save that exists but can't be read is kept aside (once) before a new career overwrites it
+  if (!c && raw !== null) {
+    try {
+      if (st?.getItem(CAREER_BACKUP_KEY) === null) st.setItem(CAREER_BACKUP_KEY, raw);
+    } catch {
+      /* storage full or blocked */
+    }
+  }
+  return c;
 }
 
 export function saveCareer(c: CareerState, st: Store | null = store()) {

@@ -36,7 +36,8 @@ export async function careerWorldChecks({ browser, base, outDir, failures, error
     await page.goto(base + "#menu");
     await page.evaluate(() => {
       localStorage.clear();
-      localStorage.setItem("pruefzelle.settings", JSON.stringify({ sandboxIntro: false }));
+      // a Sandbox warm start and fuel price that the career must not take (review #200)
+      localStorage.setItem("pruefzelle.settings", JSON.stringify({ sandboxIntro: false, startWarm: true, fuelPrice: { diesel: 9, petrol: 9 } }));
     });
     // --- Sandbox: the C1 with an extreme long final drive -------------------------------------------------------
     await page.goto(base + "#menu");
@@ -78,6 +79,7 @@ export async function careerWorldChecks({ browser, base, outDir, failures, error
     await page.waitForSelector(".rhud", { timeout: 30000 });
     await page.waitForTimeout(300);
     const careerG1 = await gear1(page);
+    if (await page.evaluate(() => window.__pruefzelle.inputs.startWarm)) fail("Warmstart aus den Einstellungen gilt in der Karriere");
     if (Math.abs(careerG1 - factory) > 0.5) fail(`C1 der Karriere: 1. Gang bis ${careerG1.toFixed(0)} km/h statt Werk ${factory.toFixed(0)} km/h`);
     for (const sel of [".screen--career .bench-toggle", ".screen--career [data-control=final-drive]", ".screen--career [data-control=terrain]", ".screen--career [data-control=weather]", ".screen--career [data-control=tyre]", ".screen--career [data-control=mode]", ".screen--career [data-control=refuel]"]) {
       if (await visible(page, sel)) fail(`freie Einstellung in der Karriere sichtbar: ${sel}`);
@@ -87,6 +89,7 @@ export async function careerWorldChecks({ browser, base, outDir, failures, error
     await page.evaluate(() => window.__pruefzelle.drivetrain.setPosition(1200));
     await page.waitForSelector(".pump [data-act=nozzle]", { timeout: 8000 });
 
+    if (!/1,75 €\/l/.test(await page.textContent(".pump__kind"))) fail(`Spritpreis der Einstellungen gilt in der Karriere: ${await page.textContent(".pump__kind")}`);
     // --- refuel half-way, leave, come back: litres and place kept --------------------------------------------------
     const money0 = (await save(page)).money;
     const fuel0 = (await save(page)).cars[0].fuelL;
@@ -125,7 +128,8 @@ export async function careerWorldChecks({ browser, base, outDir, failures, error
     await page.waitForSelector(".garage");
     await page.reload();
     const s2 = await save(page);
-    if (!(s2.trip?.kind === "job" && Math.abs(s2.trip.posM - 1500) < 20)) fail(`Lieferfahrt nicht gemerkt (${JSON.stringify(s2.trip)})`);
+    const jt = s2.trips?.find((t) => t.kind === "job");
+    if (!(jt && Math.abs(jt.posM - 1500) < 20)) fail(`Lieferfahrt nicht gemerkt (${JSON.stringify(s2.trips)})`);
     await page.waitForSelector(".garage");
     await page.click("[data-act=jobs]");
     if (!/Weiterfahren/.test(await page.textContent("[data-job=job1]"))) fail("Job zeigt kein Weiterfahren");
@@ -141,7 +145,7 @@ export async function careerWorldChecks({ browser, base, outDir, failures, error
     if (!/Lohn/.test(res) || !/Zeit/.test(res) || !/Sprit/.test(res)) fail(`Ergebnis ohne Lohn/Zeit/Sprit: ${res.slice(0, 120)}`);
     const money2 = (await save(page)).money;
     if (!(money2 > money1)) fail(`Lieferung nicht bezahlt (${money1} → ${money2})`);
-    if ((await save(page)).trip) fail("abgeschlossene Lieferung bleibt als Fahrt gemerkt");
+    if ((await save(page)).trips.some((t) => t.kind === "job")) fail("abgeschlossene Lieferung bleibt als Fahrt gemerkt");
     await noOverflow("Lieferergebnis");
     await shot("result");
     await page.click(".result [data-act=hub]");

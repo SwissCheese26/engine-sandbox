@@ -28,6 +28,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "neu", text: "Neue Karriere: Du wählst dein Startauto aus drei alten Kisten von Onkel Heinz, dem sparsamen C1, dem Golf TDI oder dem 116i mit Heckantrieb. Jede hat eigenen Verschleiß und einen eigenen Spruch von Gerd.", refs: [199, 200] },
       { kind: "behoben", text: "Lieferaufträge: Kurz vor und hinter dem Kunden zeigt das HUD jetzt immer die Meter. Anhalten bis 75 m vor oder hinter der Tür zählt. Bisher passierte beim Halten daneben einfach nichts.", refs: [199, 200] },
       { kind: "geändert", text: "Abbrechen kostet nichts mehr: Getankte Liter sind gebucht, sobald du den Zapfhahn loslässt, und du bleibst an der Zapfsäule. Eine angefangene Fahrt zur Tankstelle oder Lieferung geht an derselben Stelle weiter, auch nach dem Neuladen. Alte Spielstände behalten Geld und Fortschritt.", refs: [199, 200] },
+      { kind: "geändert", text: "Die Karriere hat eigene Spritpreise, und der Motor startet dort kalt. Spritpreis und Warmstart aus den Einstellungen gelten nur in der Sandbox. Ein kaputter Spielstand wird vor einer neuen Karriere gesichert.", refs: [199, 200] },
     ],
   },
   {

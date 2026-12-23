@@ -5,7 +5,8 @@ import { Drivetrain, summarize } from "../../src/core/index.ts";
 import { libraryConfig } from "../../src/data/engine-library.ts";
 import { libraryCar } from "../../src/data/vehicle-library.ts";
 import {
-  BEATER_ID, START_CARS, START_MONEY, STOP_WINDOW, activeCar, introScene, newCareer, parseCareer, stopHint,
+  BEATER_ID, CAREER_BACKUP_KEY, CAREER_FUEL_PRICE, CAREER_KEY, RESUME_BEFORE_M, START_CARS, START_MONEY, STOP_WINDOW, activeCar, clearTrip,
+  findTrip, introScene, keepTrip, loadCareer, newCareer, parseCareer, resumePos, stopHint,
 } from "../../src/data/career.ts";
 import { MemoryStorage, enterCareerScope, gameStorage, inCareerScope } from "../../src/ui/game-storage.ts";
 import { CUSTOM_KEY, loadCustom, loadVehicle, saveCustom, vehicleKey } from "../../src/ui/vehicle-custom.ts";
@@ -100,18 +101,52 @@ describe("save migration and progress (#199)", () => {
     expect(c.chapter).toBe(3);
     expect(c.done).toEqual(v2.done);
     expect(activeCar(c).stage).toBe(1);
-    expect(c.trip).toBeUndefined();
+    expect(c.trips).toEqual([]);
   });
 
-  test("a station stop and a job left half-way survive a reload; broken trips are dropped", () => {
+  test("a station stop and jobs left half-way survive a reload; broken trips are dropped", () => {
     const c = newCareer();
     c.at = "station";
-    c.trip = { kind: "job", jobId: "job1", posM: 1800, timeS: 95, fuelUsedL: 0.2 };
+    keepTrip(c, { kind: "job", jobId: "job1", posM: 1800, timeS: 95, fuelUsedL: 0.2 });
+    keepTrip(c, { kind: "station", posM: 600, timeS: 40, fuelUsedL: 0.05 });
     const back = parseCareer(JSON.parse(JSON.stringify(c)))!;
     expect(back.at).toBe("station");
-    expect(back.trip).toEqual(c.trip);
-    expect(parseCareer({ ...c, trip: { kind: "job", jobId: "nope", posM: 1, timeS: 1, fuelUsedL: 0 } })!.trip).toBeUndefined();
-    expect(parseCareer({ ...c, trip: { kind: "station", posM: -5, timeS: 1, fuelUsedL: 0 } })!.trip).toBeUndefined();
+    expect(back.trips).toEqual(c.trips);
+    expect(parseCareer({ ...c, trips: [{ kind: "job", jobId: "nope", posM: 1, timeS: 1, fuelUsedL: 0 }] })!.trips).toEqual([]);
+    expect(parseCareer({ ...c, trips: [{ kind: "station", posM: -5, timeS: 1, fuelUsedL: 0 }] })!.trips).toEqual([]);
+    // an early v3 save with one trip
+    const { trips: _t, ...early } = c;
+    expect(parseCareer({ ...early, trip: { kind: "job", jobId: "job1", posM: 10, timeS: 1, fuelUsedL: 0 } })!.trips.length).toBe(1);
+  });
+
+  test("arriving at the station keeps a job left half-way (review #200)", () => {
+    const c = newCareer();
+    keepTrip(c, { kind: "job", jobId: "job1", posM: 1800, timeS: 95, fuelUsedL: 0.2 });
+    keepTrip(c, { kind: "station", posM: 600, timeS: 40, fuelUsedL: 0.05 });
+    clearTrip(c, "station");
+    expect(findTrip(c, "station")).toBeUndefined();
+    expect(findTrip(c, "job", "job1")?.posM).toBe(1800);
+  });
+
+  test("a resumed drive starts before its stop, so it is driven and braked again", () => {
+    expect(resumePos(1500, 4000)).toBe(1500);
+    expect(resumePos(3990, 4000)).toBe(4000 - RESUME_BEFORE_M);
+    expect(resumePos(100, 150)).toBe(0);
+  });
+
+  test("an unreadable save is kept aside before a new career overwrites it", () => {
+    const st = new MemoryStorage();
+    st.setItem(CAREER_KEY, "{kaputt");
+    expect(loadCareer(st)).toBeNull();
+    expect(st.getItem(CAREER_BACKUP_KEY)).toBe("{kaputt");
+    st.setItem(CAREER_KEY, '{"v":9}');
+    loadCareer(st);
+    expect(st.getItem(CAREER_BACKUP_KEY)).toBe("{kaputt");
+  });
+
+  test("the career has its own fuel prices", () => {
+    expect(CAREER_FUEL_PRICE.diesel).toBeGreaterThan(1);
+    expect(CAREER_FUEL_PRICE.petrol).toBeGreaterThan(1);
   });
 });
 

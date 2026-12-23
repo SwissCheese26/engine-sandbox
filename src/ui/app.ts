@@ -158,6 +158,7 @@ export class App {
       this.gearbox.drivetrain.setDamageLevel(this.careerLock ?? st.realism);
       this.gearbox.drivetrain.setAutoHold(st.autoHold);
       this.console.syncSettings(st);
+      if (this.careerWarm !== null) this.inputs.startWarm = this.careerWarm;
       this.recorder.syncSettings(st);
       this.syncUnits();
     });
@@ -187,14 +188,21 @@ export class App {
 
   /** Career (#199): the drive runs with the career's fixed realism and without any free setting. */
   private careerLock: Settings["realism"] | null = null;
+  private careerWarm: boolean | null = null;
 
   /**
    * Career (#199): no free settings. Werkbank, gearbox and vehicle plates (ratios, final drive, Vmax limiter, tyres,
    * drive swap, E-Tuner), the environment (weather, route, assists) and the dyno mode are taken out (data-career,
    * app.css); only the career's bought parts change the car. The realism is the career's, not the settings'.
    */
-  lockForCareer(realism: Settings["realism"] = "real") {
+  lockForCareer(realism: Settings["realism"] = "real", warm = false) {
     this.careerLock = realism;
+    this.careerWarm = warm;
+    // the career decides whether the engine is warm (after driving), not the settings' warm start
+    if (this.inputs.startWarm !== warm) {
+      this.inputs.startWarm = warm;
+      this.psim.reset();
+    }
     this.cell.toggleAttribute("data-career", true);
     this.cell.classList.remove("bench-open");
     this.inputs.damage = realism;
