@@ -32,6 +32,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "neu", text: "Die Karriere-Welt läuft von selbst: Tage und Uhrzeit vergehen, das Wetter (trocken, Regen, kalt, heiß) wechselt jeden Tag und lässt sich nicht einstellen. Nasse Straße, kalte Reifen und dünne heiße Luft wirken in der Fahrphysik. Der Hub zeigt Tag, Uhrzeit, Wetter und Temperatur.", refs: [199, 201] },
       { kind: "neu", text: "Reparaturkosten musst du erst herausfinden: Beim Fahren merkst du, was nicht stimmt, zum Beispiel eine rutschende Kupplung, fehlende Leistung, weiche Bremsen oder brummende Reifen. Ohne Diagnose hat Gerd nur Vermutungen. Die Diagnose für 40 € zeigt jeden Fehler mit Teile- und Arbeitspreis, repariert wird einzeln.", refs: [199, 201] },
       { kind: "neu", text: "Ortskarte von Heimbach: Werkstatt, Tankstelle, Autohaus, Flugplatz, Kandelpass, Höhenstraße und Sägewerk. Antippen und hinfahren: Die kurze Fahrt kostet Sprit und Zeit.", refs: [199, 201] },
+      { kind: "neu", text: "Wer irgendwo hin will, fährt hin: Rennen, Lieferungen, Werkstatt, Autohaus und Feierabend liegen an ihren Orten. Bei Regen fahren auch die Gegner nass. Den genauen Verschleiß siehst du erst nach der Diagnose. Der Motor ist nur kurz nach einer Fahrt warm. Liegengeblieben? Reservekanister oder Abschleppwagen.", refs: [199, 201] },
     ],
   },
   {

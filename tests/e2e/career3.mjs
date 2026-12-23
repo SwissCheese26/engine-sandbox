@@ -5,6 +5,7 @@
 // shows its day, time and weather in the hub; the station is reached over the town map; the workshop's diagnosis
 // shows the faults with part and labour prices, then a fault is repaired.
 import { join } from "node:path";
+import { arrive } from "./career-travel.mjs";
 
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const save = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("pruefzelle.career") ?? "null"));
@@ -126,7 +127,10 @@ export async function careerWorldChecks({ browser, base, outDir, failures, error
     await page.waitForSelector(".garage");
     await page.click("[data-act=jobs]");
     await page.click("[data-job=job1]");
-    await page.waitForSelector(".rhud", { timeout: 30000 });
+    // first over the map to the sawmill, then the delivery starts there
+    await arrive(page);
+    await page.waitForSelector(".career__drive[data-kind=job] .rhud", { timeout: 30000 });
+    await page.waitForTimeout(400);
     await page.evaluate(() => window.__pruefzelle.drivetrain.setPosition(1500));
     await page.waitForTimeout(200);
     await page.click(".screen--career .cell__menu");
@@ -160,7 +164,11 @@ export async function careerWorldChecks({ browser, base, outDir, failures, error
     if (!/Lieferauftrag/.test(goal)) fail(`Kapitelziel Lieferauftrag nicht abgehakt (${goal})`);
 
     // --- workshop: diagnosis, prices, repair one fault ----------------------------------------------------------
+    // the workshop is a drive away from the sawmill (review #201)
+    if (!(await page.isVisible(".garage__guess"))) fail("Hub zeigt ohne Diagnose genaue Verschleißwerte");
     await page.click("[data-act=shop]");
+    await arrive(page);
+    await page.waitForSelector("[data-act=diag]");
     if (await page.$("[data-fix]")) fail("Reparaturpreise ohne Diagnose sichtbar");
     if (!/Kupplung\?/.test(await page.textContent(".shop__list"))) fail("kein vager Hinweis zur Kupplung ohne Diagnose");
     const m3 = (await save(page)).money;

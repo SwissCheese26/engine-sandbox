@@ -1,9 +1,9 @@
 // Karriere (#199): the world (weather from seed and day, time of day), symptoms from wear, the diagnosis and its
 // prices, the town map's travel cost; all of src/data/career-world.ts.
 import { describe, expect, test } from "bun:test";
-import { BEATER_ID, activeCar, libOf, newCareer, parseCareer, repairCost, type Part } from "../../src/data/career.ts";
+import { BEATER_ID, EVENTS, activeCar, libOf, newCareer, parseCareer, raceToday, repairCost, type Part } from "../../src/data/career.ts";
 import {
-  DAY_END_MIN, DAY_START_MIN, DIAG_VALID_KM, LABOUR_SHARE, PLACES, SYMPTOMS, advanceClock, ambientAt, coupledRpm, diagnose, diagnosisValid,
+  CAN_L, TOW_EUR, VENUE, WARM_MIN, absMinute, DAY_END_MIN, DAY_START_MIN, DIAG_VALID_KM, LABOUR_SHARE, PLACES, SYMPTOMS, advanceClock, ambientAt, coupledRpm, diagnose, diagnosisValid,
   routeBetween, symptomsOf, travelCost, vagueHint, weatherOf, worldEnvironment,
 } from "../../src/data/career-world.ts";
 
@@ -117,5 +117,52 @@ describe("town map", () => {
   });
   test("starting car C1 sits at the workshop", () => {
     expect(activeCar(newCareer()).carId).toBe(BEATER_ID);
+  });
+});
+
+describe("review #201", () => {
+  const wetDay = (seed: number) => {
+    for (let d = 1; d < 200; d++) if (weatherOf(seed, d).kind === "wet") return d;
+    return 0;
+  };
+  const dryDay = (seed: number) => {
+    for (let d = 1; d < 200; d++) if (weatherOf(seed, d).kind !== "wet") return d;
+    return 0;
+  };
+  test("a wet day makes a wet race for everyone; a dry day leaves it, the rain qualifying stays wet", () => {
+    const drag = EVENTS.find((e) => e.id === "drag1")!;
+    const quali = EVENTS.find((e) => e.id === "quali5")!;
+    expect(raceToday(drag, { seed: 5, day: wetDay(5), minute: 600 }).surface).toBe("wet");
+    expect(raceToday(drag, { seed: 5, day: dryDay(5), minute: 600 }).surface).toBeUndefined();
+    expect(raceToday(quali, { seed: 5, day: dryDay(5), minute: 600 }).surface).toBe("wet");
+  });
+  test("warm only shortly after a drive; minutes count over midnight", () => {
+    expect(absMinute({ day: 2, minute: 10 }) - absMinute({ day: 1, minute: 23 * 60 + 50 })).toBe(20);
+    expect(WARM_MIN).toBeGreaterThan(10);
+    expect(WARM_MIN).toBeLessThanOrEqual(60);
+  });
+  test("every race type has its venue on the map; rescue prices are set", () => {
+    for (const v of Object.values(VENUE)) expect(PLACES.some((p) => p.id === v)).toBe(true);
+    expect(CAN_L).toBeGreaterThan(0);
+    expect(TOW_EUR).toBeGreaterThan(50);
+  });
+  test("map labels do not overlap each other (rough box: 1,55 units per character at font 3)", () => {
+    const box = (p: (typeof PLACES)[number]) => {
+      const w = p.name.length * 1.55;
+      const x0 = p.label[2] === "middle" ? p.label[0] - w / 2 : p.label[2] === "end" ? p.label[0] - w : p.label[0];
+      return { x0, x1: x0 + w, y0: p.label[1] - 2.6, y1: p.label[1] + 0.6 };
+    };
+    for (const a of PLACES) {
+      const A = box(a);
+      expect(A.x0).toBeGreaterThanOrEqual(0);
+      expect(A.x1).toBeLessThanOrEqual(100);
+      for (const b of PLACES) {
+        if (a === b) continue;
+        const B = box(b);
+        expect(A.x1 < B.x0 || B.x1 < A.x0 || A.y1 < B.y0 || B.y1 < A.y0).toBe(true);
+        // and not over another place's pin (radius 3,4)
+        expect(b.x + 3.4 < A.x0 || b.x - 3.4 > A.x1 || b.y + 3.4 < A.y0 || b.y - 3.4 > A.y1).toBe(true);
+      }
+    }
   });
 });

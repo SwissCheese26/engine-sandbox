@@ -24,6 +24,25 @@ export interface DayWeather {
 export const DAY_START_MIN = 8 * 60;
 export const DAY_END_MIN = 20 * 60;
 
+/** Minutes since the career began (day 1, 0:00): for "how long ago". */
+export function absMinute(w: { day: number; minute: number }): number {
+  return (w.day - 1) * 24 * 60 + w.minute;
+}
+
+/**
+ * The engine is warm for this long after a drive, min [S]: a small engine's coolant falls below ≈ 60 °C after about
+ * half an hour standing at 10–20 °C (cool-down curves, ADAC Kaltstart-Test).
+ */
+export const WARM_MIN = 30;
+
+/** Rescue (review #201): a 5 l fuel can (fuel at the career price plus the can) and a tow, € [S: ADAC tow 2026 ≈ 90–150 €]. */
+export const CAN_L = 5;
+export const CAN_FEE_EUR = 8;
+export const TOW_EUR = 120;
+
+/** Where each kind of race is held. */
+export const VENUE = { drag: "flugplatz", vmax: "flugplatz", hill: "pass", efficiency: "huegel" } as const;
+
 /** Small deterministic PRNG (mulberry32), one value 0 … 1 per (seed, day, salt). */
 export function rand(seed: number, day: number, salt = 0): number {
   let a = (seed ^ Math.imul(day + 1, 0x9e3779b9) ^ Math.imul(salt + 1, 0x85ebca6b)) >>> 0;
@@ -186,16 +205,18 @@ export interface Place {
   /** Position on the map (viewBox 0 0 100 70). */
   x: number;
   y: number;
+  /** Label position and anchor, placed by hand so names sit clear of the pins and of each other at 390 px. */
+  label: [number, number, "start" | "middle" | "end"];
 }
 
 export const PLACES: Place[] = [
-  { id: "werkstatt", name: "Heinz' Werkstatt", what: "Werkstatt, Diagnose, Tuning", x: 40, y: 38 },
-  { id: "tanke", name: "Tankstelle Talblick", what: "Tanken und Laden", x: 60, y: 50 },
-  { id: "kemper", name: "Autohaus Kemper", what: "Gebrauchte, Probefahrt", x: 22, y: 52 },
-  { id: "flugplatz", name: "Alter Flugplatz", what: "Viertelmeile, Vmax", x: 88, y: 34 },
-  { id: "pass", name: "Kandelpass", what: "Bergrennen", x: 74, y: 12 },
-  { id: "huegel", name: "Höhenstraße", what: "Spritspar-Pokal", x: 14, y: 18 },
-  { id: "kunde", name: "Sägewerk Dold", what: "Lieferaufträge", x: 46, y: 10 },
+  { id: "werkstatt", name: "Heinz' Werkstatt", what: "Werkstatt, Diagnose, Tuning", x: 40, y: 38, label: [40, 45, "middle"] },
+  { id: "tanke", name: "Tankstelle Talblick", what: "Tanken und Laden", x: 60, y: 50, label: [60, 57, "middle"] },
+  { id: "kemper", name: "Autohaus Kemper", what: "Gebrauchte, Probefahrt", x: 22, y: 52, label: [22, 59, "middle"] },
+  { id: "flugplatz", name: "Alter Flugplatz", what: "Viertelmeile, Vmax", x: 88, y: 34, label: [91, 41, "end"] },
+  { id: "pass", name: "Kandelpass", what: "Bergrennen", x: 74, y: 12, label: [74, 19, "middle"] },
+  { id: "huegel", name: "Höhenstraße", what: "Spritspar-Pokal", x: 14, y: 18, label: [9, 25, "start"] },
+  { id: "kunde", name: "Sägewerk Dold", what: "Lieferaufträge", x: 46, y: 10, label: [46, 5, "middle"] },
 ];
 
 export interface Road {

@@ -7,7 +7,7 @@ import { libraryConfig } from "./engine-library.ts";
 import { applyTuningStage, type TuningStage } from "./tuning.ts";
 import { VEHICLE_LIBRARY, type LibraryCar } from "./vehicle-library.ts";
 import type { RaceType } from "./career-race.ts";
-import { DAY_START_MIN, SYMPTOMS, placeOf, type PlaceId } from "./career-world.ts";
+import { DAY_START_MIN, SYMPTOMS, placeOf, worldEnvironment, type PlaceId } from "./career-world.ts";
 import { CHAPTERS, SCENES, type Chapter, type Choice, type Objective, type Scene } from "./career-story.ts";
 
 export const CAREER_KEY = "pruefzelle.career";
@@ -34,6 +34,8 @@ export interface CareerCar {
   diagKm?: number;
   /** Symptoms felt on the road since the part was last repaired (#199, SymptomId). */
   felt?: string[];
+  /** When it was last driven (absMinute of the world): the engine is warm for WARM_MIN after it (review #201). */
+  warmAt?: number;
 }
 
 /** Where the player stands (#199): a place of the town map; races and jobs start and end at the workshop. */
@@ -226,8 +228,9 @@ export function parseCareer(raw: unknown): CareerState | null {
     const batteryC = x.batteryC === undefined ? undefined : num(x.batteryC, -40, 80);
     if (soc === null || batteryC === null) return null;
     const diagKm = num(x.diagKm, 0, 5e6);
+    const warmAt = num(x.warmAt, 0, 1e9);
     const felt = Array.isArray(x.felt) ? x.felt.filter((f): f is string => typeof f === "string" && f in SYMPTOMS) : [];
-    cars.push({ uid: x.uid, carId: lib.id, km, fuelL, ...(diagKm === null ? {} : { diagKm }), ...(felt.length ? { felt } : {}), ...(soc === undefined ? {} : { soc }), ...(batteryC === undefined ? {} : { batteryC }), stage: stage as TuningStage, cond: cc });
+    cars.push({ uid: x.uid, carId: lib.id, km, fuelL, ...(diagKm === null ? {} : { diagKm }), ...(warmAt === null ? {} : { warmAt }), ...(felt.length ? { felt } : {}), ...(soc === undefined ? {} : { soc }), ...(batteryC === undefined ? {} : { batteryC }), stage: stage as TuningStage, cond: cc });
   }
   if (!cars.length || !cars.some((c) => c.uid === r.active)) return null;
   const best = (r.best && typeof r.best === "object" ? r.best : {}) as Record<string, unknown>;
@@ -636,6 +639,14 @@ export const EVENTS: RaceEvent[] = [
     rival: { name: "Dennis", carId: "car-vw-golf7-gti", reactionS: 0.25, shiftShare: 0.97 }, objective: "rival5",
   },
 ];
+
+/**
+ * A race under the day's weather (review #201): on a wet day it is a wet race for the player, the opponents' runs
+ * and the index times alike; the rain qualifying of chapter 5 is wet anyway.
+ */
+export function raceToday(e: RaceEvent, world: { seed: number; day: number; minute: number }): RaceEvent {
+  return e.surface || worldEnvironment(world.seed, world.day, world.minute).weather !== "wet" ? e : { ...e, surface: "wet" };
+}
 
 /** Events the player can enter now: from their chapter on; Vmax once the first job paid, the others after their objective's prerequisite. */
 export function eventOpen(c: CareerState, e: RaceEvent): boolean {
