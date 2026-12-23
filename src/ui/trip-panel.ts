@@ -1,6 +1,7 @@
 // Bordcomputer (#40, #41): odometer "Gesamt" (not resettable) and "Trip A" (resettable), each with distance
 // and average consumption; trip A also average speed and driving time. Shown quietly under the gearbox
 // readouts on the chassis dyno. Data persists per browser (localStorage, best effort).
+import { gameStorage } from "./game-storage.ts";
 import { TripComputer, averageKmh, averageL100 } from "../core/index.ts";
 import type { EngineState, TripCounter } from "../core/index.ts";
 import { getSettings, prefs } from "./settings.ts";
@@ -147,7 +148,7 @@ export class TripPanel {
   save() {
     this.dirty = false;
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.computer.toJSON()));
+      gameStorage()?.setItem(KEY, JSON.stringify(this.computer.toJSON()));
     } catch {
       /* storage unavailable: counters last for this visit */
     }
@@ -155,7 +156,7 @@ export class TripPanel {
 
   private static load(): TripComputer {
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = gameStorage()?.getItem(KEY);
       return raw ? TripComputer.fromJSON(JSON.parse(raw)) : new TripComputer();
     } catch {
       return new TripComputer();

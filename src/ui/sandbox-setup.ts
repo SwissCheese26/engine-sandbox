@@ -1,6 +1,7 @@
 // Guided start of the Sandbox (#93): the pure part of the wizard (no DOM), so it can be tested on its own.
 // Vehicle kinds and the library filter, the "Eigenes Fahrzeug" form with defaults and validation, the CarSetup built
 // from it, and the pending setup the menu hands to the sandbox (App.applyPendingSetup).
+import { gameStorage } from "./game-storage.ts";
 import {
   BUS_AUTOMATIC, DEFAULT_SPEED_LIMIT_KMH, DEFAULT_TANK_L, GEARBOXES, TRUCK_AMT, VEHICLES, formatTyreSize, isCommercialKind,
   isMotorcycleKind, parseTyreSize, tyreRadii, withTyre,
@@ -349,7 +350,7 @@ export interface StoredOwnVehicle {
 type Store = Pick<Storage, "getItem" | "setItem">;
 function store(): Store | null {
   try {
-    return typeof localStorage === "undefined" ? null : localStorage;
+    return gameStorage();
   } catch {
     return null;
   }

@@ -1,5 +1,6 @@
 // E-Tuner (#108): the tuning of each electric car is stored under its library id and comes back when that car is
 // loaded again. Pure (no DOM); the storage is passed in, so it is unit-tested.
+import { gameStorage } from "./game-storage.ts";
 import { evTuningOf, validTuning, type EvTuning } from "../data/ev-tuning.ts";
 import type { LibraryCar } from "../data/vehicle-library.ts";
 
@@ -8,7 +9,7 @@ export const EV_TUNING_KEY = "pruefzelle.evTuning";
 export type Store = Pick<Storage, "getItem" | "setItem">;
 function defaultStore(): Store | null {
   try {
-    return typeof localStorage === "undefined" ? null : localStorage;
+    return gameStorage();
   } catch {
     return null;
   }

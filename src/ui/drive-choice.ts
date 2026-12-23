@@ -3,6 +3,7 @@
 //   "" = factory drive · an engine id (library or "my-…") · "ev:<car id>" · "evt:<car id>" (that car's E-Tuner setup)
 //   · "hy:<car id>" (a library hybrid drive, #157) · "mild" / "rex" (the vehicle's own engine with the 48 V kit or as
 //   range extender, #157).
+import { gameStorage } from "./game-storage.ts";
 import type { DriveSpec, VehicleKind } from "../core/index.ts";
 import { driveMassKg, engineDrive, factoryDrive, mildHybridDrive, rangeExtenderDrive, withDrive } from "../data/drive-swap.ts";
 import { ENGINE_LIBRARY } from "../data/engine-library.ts";
@@ -76,7 +77,7 @@ export function driveOptionsHtml(factoryLabel: string | null = "Werksantrieb", q
 type Store = Pick<Storage, "getItem" | "setItem">;
 function store(): Store | null {
   try {
-    return typeof localStorage === "undefined" ? null : localStorage;
+    return gameStorage();
   } catch {
     return null;
   }
