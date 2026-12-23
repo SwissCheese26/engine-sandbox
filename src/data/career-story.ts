@@ -34,9 +34,10 @@ export const SCENES: Record<string, Scene> = {
   intro: {
     id: "intro",
     lines: [
-      ["brief", "Ihr Onkel Heinz hinterlässt Ihnen seine Werkstatt in Heimbach, einen Citroën C1 und 3000 €."],
+      ["brief", "Ihr Onkel Heinz hinterlässt Ihnen seine Werkstatt in Heimbach, drei alte Autos auf dem Hof und 3000 €. Eines dürfen Sie behalten."],
       ["gerd", "Du bist also der Neffe. Ich bin Gerd, von nebenan. Heinz und ich haben 30 Jahre Motoren gemacht."],
-      ["gerd", "Der C1 hat 214 000 drauf. Kupplung rutscht bald, die Reifen sind steinalt. Aber er läuft."],
+      // the chosen starting car's line comes in here (career.ts introScene, #199)
+      ["gerd", "Der C1 hat 214 000 drauf. Kupplung rutscht bald, die Reifen sind steinalt. Aber er läuft und säuft nichts."],
       ["dennis", "Ey, ist das die Karre vom alten Heinz? Damit willst du zum Alpenpass-Finale? Viel Spaß."],
       ["gerd", "Das war Dennis von der Nightline-Crew. Lass ihn reden. Erst mal: Der Tank ist fast leer."],
     ],
@@ -46,14 +47,14 @@ export const SCENES: Record<string, Scene> = {
     id: "jobbed",
     lines: [
       ["gerd", "Sauber geliefert. Freitagabend ist Viertelmeile am alten Flugplatz."],
-      ["gerd", "Dort fährt jeder gegen seinen Index, also gegen die Bestzeit seines eigenen Modells. Mit dem C1 hast du eine Chance."],
+      ["gerd", "Dort fährt jeder gegen seinen Index, also gegen die Bestzeit seines eigenen Modells. Auch mit deiner alten Karre hast du da eine Chance."],
       ["gerd", "Aber merk dir: Ein müder Motor und eine rutschende Kupplung kosten Zeit. Die Werkstatt ist nebenan."],
     ],
   },
   dragged: {
     id: "dragged",
     lines: [
-      ["dennis", "Nicht schlecht für 'ne Nähmaschine. Du gegen mich, Golf TDI gegen C1. Du kriegst die Vorgabe nach Index."],
+      ["dennis", "Nicht schlecht für 'ne Nähmaschine. Du gegen mich, mein Golf TDI gegen deine Karre. Du kriegst die Vorgabe nach Index."],
       ["dennis", "Und damit es weh tut: Wetten wir?"],
     ],
     choices: [

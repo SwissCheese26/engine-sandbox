@@ -7,7 +7,7 @@ import { libraryConfig } from "./engine-library.ts";
 import { applyTuningStage, type TuningStage } from "./tuning.ts";
 import { VEHICLE_LIBRARY, type LibraryCar } from "./vehicle-library.ts";
 import type { RaceType } from "./career-race.ts";
-import { CHAPTERS, type Chapter, type Choice, type Objective, type Scene } from "./career-story.ts";
+import { CHAPTERS, SCENES, type Chapter, type Choice, type Objective, type Scene } from "./career-story.ts";
 
 export const CAREER_KEY = "pruefzelle.career";
 export const START_MONEY = 3000;
@@ -31,8 +31,27 @@ export interface CareerCar {
   cond: Record<Part, number>;
 }
 
+/** Where the player stands (#199): at the workshop, or still at the station after (part of) a refuel. */
+export type CareerSpot = "garage" | "station";
+
+/**
+ * A drive left half-way (#199): the station run or a delivery job keeps how far it got, the time and the fuel used,
+ * and goes on from there next time (also after a reload).
+ */
+export interface CareerTrip {
+  kind: "station" | "job";
+  jobId?: string;
+  posM: number;
+  timeS: number;
+  fuelUsedL: number;
+}
+
 export interface CareerState {
-  v: 2;
+  v: 3;
+  /** Where the player stands (default the workshop). */
+  at: CareerSpot;
+  /** Station runs and jobs left half-way, one per destination, each resumed at its position. */
+  trips: CareerTrip[];
   money: number;
   chapter: number;
   /** Done objectives and seen scenes (ids). */
@@ -46,24 +65,121 @@ export interface CareerState {
   best: { etS: number | null; vmaxKmh: number | null; hillS: number | null; ecoPer100: number | null };
 }
 
-/** The beater (Arthur, #42): the late uncle's C1 with 214 000 km, tired engine, slipping clutch, old tyres. */
-export function newCareer(): CareerState {
+/** A starting car (#199): one of three worn beaters from Heinz' yard, each with its own strength and story line. */
+export interface StartCar {
+  id: string;
+  carId: string;
+  /** What it is good at, one line for the choice card. */
+  pro: string;
+  /** Its catch. */
+  con: string;
+  km: number;
+  fuelL: number;
+  cond: Record<Part, number>;
+  /** Gerd's line about it in the intro scene. */
+  gerd: string;
+}
+
+/**
+ * The three beaters (Arthur, #199): the C1 is cheap and frugal, the Golf TDI balanced, the 116i rear-driven,
+ * stronger and thirstier. Their wear differs, so each starts with other repairs ahead.
+ */
+export const START_CARS: StartCar[] = [
+  {
+    id: "c1", carId: BEATER_ID, pro: "billig im Unterhalt, sparsam", con: "68 PS, Kupplung fast durch", km: 214_000, fuelL: 4,
+    cond: { engine: 58, clutch: 35, tyres: 25, brakes: 45 },
+    gerd: "Der C1 hat 214 000 drauf. Kupplung rutscht bald, die Reifen sind steinalt. Aber er läuft und säuft nichts.",
+  },
+  {
+    id: "golf", carId: "car-vw-golf6-tdi", pro: "ausgewogen, Drehmoment satt", con: "Bremsen und Motor müde", km: 287_000, fuelL: 6,
+    cond: { engine: 50, clutch: 55, tyres: 40, brakes: 30 },
+    gerd: "Heinz' alter Golf TDI. 287 000, der Motor nagelt müde und die Bremsen sind runter. Aber Diesel kostet wenig.",
+  },
+  {
+    id: "116i", carId: "car-bmw-116i-f20", pro: "Hinterradantrieb, stärkster Motor", con: "durstig, Reifen am Ende", km: 241_000, fuelL: 5,
+    cond: { engine: 62, clutch: 50, tyres: 15, brakes: 50 },
+    gerd: "Der 116i schiebt von hinten, macht Spaß. Nur: Er säuft, und die Hinterreifen sind blank. Bei Nässe vorsichtig.",
+  },
+];
+
+/** A new career with the chosen beater (default the C1, Arthur's #42 Schrottkarre). */
+export function newCareer(startId = "c1"): CareerState {
+  const s = START_CARS.find((x) => x.id === startId) ?? START_CARS[0]!;
   return {
-    v: 2, money: START_MONEY, chapter: 1, done: [], bet: 0, sideJobs: 0, best: { etS: null, vmaxKmh: null, hillS: null, ecoPer100: null }, active: "c1",
-    cars: [{ uid: "c1", carId: BEATER_ID, km: 214_000, fuelL: 4, stage: 0, cond: { engine: 58, clutch: 35, tyres: 25, brakes: 45 } }],
+    v: 3, at: "garage", trips: [], money: START_MONEY, chapter: 1, done: [], bet: 0, sideJobs: 0, best: { etS: null, vmaxKmh: null, hillS: null, ecoPer100: null }, active: s.id,
+    cars: [{ uid: s.id, carId: s.carId, km: s.km, fuelL: s.fuelL, stage: 0, cond: { ...s.cond } }],
   };
+}
+
+/** The intro scene with the chosen beater's line from Gerd (#199). */
+export function introScene(c: CareerState): Scene {
+  const s = SCENES.intro!;
+  const k = s.lines.findIndex(([who, t]) => who === "gerd" && t.startsWith("Der C1"));
+  return { ...s, lines: s.lines.map((l, i): Scene["lines"][number] => (i === k ? ["gerd", startCarOf(c).gerd] : l)) };
+}
+
+/** The starting car of a career (its first car), for the intro scene's lines. */
+export function startCarOf(c: CareerState): StartCar {
+  return START_CARS.find((s) => s.carId === c.cars[0]?.carId) ?? START_CARS[0]!;
+}
+
+/** One trip per destination: the station run, or a job by its id. */
+export function tripKey(t: Pick<CareerTrip, "kind" | "jobId">): string {
+  return t.kind === "job" ? `job:${t.jobId}` : t.kind;
+}
+
+export function findTrip(c: CareerState, kind: CareerTrip["kind"], jobId?: string): CareerTrip | undefined {
+  return c.trips.find((t) => tripKey(t) === tripKey({ kind, jobId }));
+}
+
+/** Keeps a trip left half-way (replaces the earlier one to the same destination). */
+export function keepTrip(c: CareerState, t: CareerTrip) {
+  c.trips = [...c.trips.filter((x) => tripKey(x) !== tripKey(t)), t];
+}
+
+/** Arrived: only this destination's trip is done, the others stay (review #200). */
+export function clearTrip(c: CareerState, kind: CareerTrip["kind"], jobId?: string) {
+  c.trips = c.trips.filter((x) => tripKey(x) !== tripKey({ kind, jobId }));
+}
+
+/** A resumed drive starts at least this far before its stop, so it still has to be driven up to and braked (review #200). */
+export const RESUME_BEFORE_M = 200;
+
+export function resumePos(posM: number, targetM: number): number {
+  return Math.max(0, Math.min(posM, targetM - RESUME_BEFORE_M));
+}
+
+/**
+ * Fixed fuel prices of the career world, €/l [S: ADAC Kraftstoffpreise, German average December 2026 rounded]; the
+ * Sandbox setting does not apply (review #200).
+ */
+export const CAREER_FUEL_PRICE = { diesel: 1.65, petrol: 1.75 } as const;
+
+/** Where a save that could not be read is kept before a new career overwrites it. */
+export const CAREER_BACKUP_KEY = "pruefzelle.careerBackup";
+
+function parseTrip(t: unknown): CareerTrip | undefined {
+  if (!t || typeof t !== "object") return undefined;
+  const x = t as Record<string, unknown>;
+  const posM = num(x.posM, 0, 1e5);
+  const timeS = num(x.timeS, 0, 1e5);
+  const fuelUsedL = num(x.fuelUsedL, 0, 200);
+  if ((x.kind !== "station" && x.kind !== "job") || posM === null || timeS === null || fuelUsedL === null) return undefined;
+  if (x.kind === "job" && !JOBS.some((j) => j.id === x.jobId)) return undefined;
+  return { kind: x.kind, ...(x.kind === "job" ? { jobId: x.jobId as string } : {}), posM, timeS, fuelUsedL };
 }
 
 const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
 
 /**
  * Validates a stored career (trust boundary: localStorage); anything broken gives null. A v1 save (chapter 1 only)
- * migrates: the new bests start empty, and who already beat Dennis goes on in chapter 2.
+ * migrates: the new bests start empty, and who already beat Dennis goes on in chapter 2. A v2 save (#199) keeps money,
+ * progress and cars; its cars drive from factory state plus the bought parts (the Sandbox setup no longer leaks in).
  */
 export function parseCareer(raw: unknown): CareerState | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  if ((r.v !== 1 && r.v !== 2) || !Array.isArray(r.cars) || !Array.isArray(r.done)) return null;
+  if ((r.v !== 1 && r.v !== 2 && r.v !== 3) || !Array.isArray(r.cars) || !Array.isArray(r.done)) return null;
   const money = num(r.money, -1e7, 1e9);
   const chapter = num(r.chapter, 1, 5);
   const bet = num(r.bet ?? 0, 0, 1e6);
@@ -93,8 +209,12 @@ export function parseCareer(raw: unknown): CareerState | null {
   if (!cars.length || !cars.some((c) => c.uid === r.active)) return null;
   const best = (r.best && typeof r.best === "object" ? r.best : {}) as Record<string, unknown>;
   const done = (r.done as unknown[]).filter((d): d is string => typeof d === "string");
+  // early v3 saves had one trip
+  const rawTrips = Array.isArray(r.trips) ? (r.trips as unknown[]) : r.trip ? [r.trip] : [];
+  const trips: CareerTrip[] = [];
+  for (const t of rawTrips.map(parseTrip)) if (t && !trips.some((x) => tripKey(x) === tripKey(t))) trips.push(t);
   return {
-    v: 2, money, bet, sideJobs: Math.floor(sideJobs), cars, active: r.active as string, done,
+    v: 3, at: r.at === "station" ? "station" : "garage", trips, money, bet, sideJobs: Math.floor(sideJobs), cars, active: r.active as string, done,
     chapter: r.v === 1 && chapter === 1 && done.includes("rival1") ? 2 : Math.floor(chapter),
     best: { etS: num(best.etS, 0, 999), vmaxKmh: num(best.vmaxKmh, 0, 999), hillS: num(best.hillS, 0, 9999), ecoPer100: num(best.ecoPer100, 0, 99) },
   };
@@ -110,11 +230,22 @@ const store = (): Store | null => {
 };
 
 export function loadCareer(st: Store | null = store()): CareerState | null {
+  const raw = st?.getItem(CAREER_KEY) ?? null;
+  let c: CareerState | null = null;
   try {
-    return parseCareer(JSON.parse(st?.getItem(CAREER_KEY) ?? "null"));
+    c = parseCareer(JSON.parse(raw ?? "null"));
   } catch {
-    return null;
+    c = null;
   }
+  // a save that exists but can't be read is kept aside (once) before a new career overwrites it
+  if (!c && raw !== null) {
+    try {
+      if (st?.getItem(CAREER_BACKUP_KEY) === null) st.setItem(CAREER_BACKUP_KEY, raw);
+    } catch {
+      /* storage full or blocked */
+    }
+  }
+  return c;
 }
 
 export function saveCareer(c: CareerState, st: Store | null = store()) {
@@ -505,10 +636,23 @@ export function jobsOpen(c: CareerState): Job[] {
 /** The filling station: 1,2 km down the road, stop at the pump. */
 export const STATION_M = 1200;
 /** Stop window around a target: ± m and below km/h. */
-export const STOP_WINDOW = { m: 40, kmh: 3 };
+// ± 75 m (#199): a stop in front of the next house counts; 40 m was missed often without a word
+export const STOP_WINDOW = { m: 75, kmh: 3 };
 
 export function atStop(posM: number, kmh: number, targetM: number): boolean {
   return Math.abs(posM - targetM) <= STOP_WINDOW.m && kmh < STOP_WINDOW.kmh;
+}
+
+/**
+ * Where the stop is, near it (#199, "wenn ich liefere, passiert nichts"): the last 150 m and an overshoot used to say
+ * only "anhalten!", so a stop 60 m short or past the door did nothing without a word. Now the metres always show.
+ */
+export function stopHint(posM: number, targetM: number, what: string): string {
+  const left = targetM - posM;
+  const m = (v: number) => Math.round(v).toLocaleString("de-DE");
+  if (Math.abs(left) <= STOP_WINDOW.m) return `${what}: hier anhalten!`;
+  if (left > 0) return `${what} in ${m(left)} m: anhalten, wenn du da bist`;
+  return `${m(-left)} m zu weit: Rückwärtsgang und zurück, oder einmal um den Block`;
 }
 
 // --- car dealer (Autohaus Kemper) -----------------------------------------------------------------------------------

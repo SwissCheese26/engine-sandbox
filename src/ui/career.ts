@@ -4,8 +4,8 @@
 // src/data/career-race.ts, the economy and the story from src/data/career.ts.
 import type { EvConfig, Terrain } from "../core/index.ts";
 import {
-  CAREER_AMBIENT_C, CHAPTERS, EVENTS, JOB1, PARTS, PART_LABEL, SCENES, STAGE_CHAPTER, STATION_M, TEST_DRIVE, WHO, activeCar, advanceChapter, applyChoice, atStop,
-  buyCar, buyPrice, carValue, chapterGoals, chapterOf, dealerStock, eventOpen, fuelCost, jobPay, jobsOpen, libOf, loadCareer, maxBet, newCareer,
+  CAREER_AMBIENT_C, CHAPTERS, START_CARS, introScene, EVENTS, JOB1, PARTS, PART_LABEL, SCENES, STAGE_CHAPTER, STATION_M, TEST_DRIVE, WHO, activeCar, advanceChapter, applyChoice, atStop,
+  buyCar, buyPrice, stopHint, findTrip, keepTrip, clearTrip, resumePos, CAREER_FUEL_PRICE, carValue, chapterGoals, chapterOf, dealerStock, eventOpen, fuelCost, jobPay, jobsOpen, libOf, loadCareer, maxBet, newCareer,
   markIntroSeen, objectiveMet, openObjectives, packTempOf, pendingIntro, recordWin, partPrice, physicsCondition, prizeFor, purseOf, repairAllCost, repairCost, repairDiscount, saveCareer, sceneFor,
   seasonDone, sellCar, sellPrice, settleSideJobs, sideJobAvailable, sideJobPay, stagePrice, stagePs, stockAsCar, wearAfterRun,
   type CareerCar, type CareerState, type Job, type Part, type RaceEvent, type RunWear, type Scene, type StockCar,
@@ -22,8 +22,7 @@ import { mountApp, type App } from "./app.ts";
 import { fmt } from "./format.ts";
 import { ChargePanel } from "./charge-panel.ts";
 import { setPendingSetup } from "./sandbox-setup.ts";
-import { getSettings } from "./settings.ts";
-import { sandboxSnapshot } from "./career-storage.ts";
+import { enterCareerScope } from "./game-storage.ts";
 
 const eur = (v: number) => `${Math.round(v).toLocaleString("de-DE")} €`;
 const sec = (v: number) => `${fmt(v, 2)} s`;
@@ -106,6 +105,8 @@ export class CareerScreen {
   leave() {
     // a drive still waiting for its opponents must not start once the player has left
     this.visit++;
+    // a drive or a refuel left half-way keeps its progress (#199)
+    this.keepProgress?.();
     this.stopDrive();
     if (this.talk.open) this.talk.close();
   }
@@ -157,23 +158,34 @@ export class CareerScreen {
     this.body.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener("click", () => fn(b)));
   }
 
+  /** New career (#199): pick one of Heinz' three beaters. */
   private start() {
     this.moneyEl.textContent = "";
+    const cards = START_CARS.map((s) => {
+      const lib = libraryCar(s.carId);
+      const drive = lib.setup.vehicle.driveLayout === "rwd" ? "Heckantrieb" : lib.setup.vehicle.driveLayout === "awd" ? "Allrad" : "Frontantrieb";
+      return `<li class="plate startcar">
+        <h3>${esc(lib.name)}</h3>
+        <p class="num">${fmt(s.km)} km · ${drive} · Motor ${s.cond.engine}&nbsp;%, Kupplung ${s.cond.clutch}&nbsp;%, Reifen ${s.cond.tyres}&nbsp;%, Bremsen ${s.cond.brakes}&nbsp;%</p>
+        <p class="startcar__pro">+ ${esc(s.pro)}</p><p class="startcar__con">− ${esc(s.con)}</p>
+        <button type="button" class="btn btn--primary" data-start="${s.id}">Den nehme ich</button>
+      </li>`;
+    }).join("");
     this.show(`
       <section class="plate career__intro">
         <h2>Karriere</h2>
-        <p>Dein Onkel hat dir seine Werkstatt und eine alte Schrottkarre vererbt. Fahr Rennen, verdien Geld, schlag die Nightline-Crew.</p>
-        <button type="button" class="btn btn--primary" data-act="new">Neue Karriere</button>
-      </section>`, "start");
-    this.on("[data-act=new]", () => this.newCareer());
+        <p>Dein Onkel hat dir seine Werkstatt vererbt. Auf dem Hof stehen drei alte Autos, eins darfst du behalten. Fahr Rennen, verdien Geld, schlag die Nightline-Crew.</p>
+      </section>
+      <ul class="evs startcars">${cards}</ul>`, "start");
+    this.on("[data-start]", (b) => this.newCareer(b.dataset.start!));
   }
 
-  private newCareer() {
-    this.c = newCareer();
+  private newCareer(startId: string) {
+    this.c = newCareer(startId);
     this.save();
     this.setMoney(this.c.money, false);
     this.hub();
-    this.scene(SCENES.intro!);
+    this.scene(introScene(this.c));
   }
 
   private hub() {
@@ -204,7 +216,7 @@ export class CareerScreen {
         <div class="garage__doors">
           ${door("races", "Rennen", types || "Viertelmeile, Vmax, Duell", hot("races"))}
           ${door("shop", "Werkstatt", `Reparatur ${eur(repairAllCost(car, disc))}, Tuning`)}
-          ${door("station", "Tankstelle", `${fmt(STATION_M / 1000, 1)} km die Straße runter`, hot("station"))}
+          ${door("station", "Tankstelle", c.at === "station" ? "Du stehst an der Zapfsäule" : findTrip(c, "station") ? `unterwegs, noch ${fmt(Math.max(0, STATION_M - findTrip(c, "station")!.posM) / 1000, 1)} km` : `${fmt(STATION_M / 1000, 1)} km die Straße runter`, hot("station"))}
           ${door("jobs", "Jobs", jobsOpen(c).length > 1 ? "Lieferfahrten, Alm" : "Lieferfahrten", hot("jobs"))}
           ${door("dealer", "Autohaus", `Kemper: ${dealerStock(c).length} Autos, Probefahrt`, hot("dealer"))}
         </div>
@@ -221,7 +233,8 @@ export class CareerScreen {
       </section>`, "hub");
     this.on("[data-act=races]", () => this.races());
     this.on("[data-act=shop]", () => this.shop());
-    this.on("[data-act=station]", () => void this.drive("station"));
+    // at the pump already (a refuel left half-way, #199): straight on with it, no second drive
+    this.on("[data-act=station]", () => (c.at === "station" ? this.pump() : void this.drive("station")));
     this.on("[data-act=jobs]", () => this.jobs());
     this.on("[data-act=dealer]", () => this.dealer());
     this.on("[data-act=bill]", () => {
@@ -237,7 +250,7 @@ export class CareerScreen {
       this.scene({ id: "side", lines: [["gerd", first ? "Danke fürs Sortieren. Hier, für den Sprit." : "Schon wieder? Mehr als Kleingeld ist heute nicht drin. Fahr lieber einen Auftrag."]] }, () => this.hub());
     });
     this.on("[data-act=reset]", () => {
-      if (confirm("Neue Karriere beginnen? Der jetzige Spielstand geht verloren.")) this.newCareer();
+      if (confirm("Neue Karriere beginnen? Der jetzige Spielstand geht verloren.")) this.start();
     });
   }
 
@@ -282,7 +295,7 @@ export class CareerScreen {
         <p>${j === JOB1 ? `${fmt(j.distM / 1000)} km durchs Mittelgebirge. Beim Kunden anhalten.` : `${fmt(j.distM / 1000)} km bergab, 8 % Gefälle. Unten beim Käser anhalten. Schone die Bremsen.`}</p>
         <p class="num">Zeit bis ${mmss(j.limitS)} min · Sprit bis ${fmt(j.budgetL, 1)} l · Lohn ${eur(j.pay)}</p>
         <p>${first ? "Auftrag für das Kapitel." : "Wiederholbar: Es gibt immer was zu liefern."}</p>
-        <button type="button" class="btn btn--primary" data-job="${j.id}">Losfahren</button>
+        <button type="button" class="btn btn--primary" data-job="${j.id}">${findTrip(c, "job", j.id) ? `Weiterfahren (noch ${fmt(Math.max(0, j.distM - resumePos(findTrip(c, "job", j.id)!.posM, j.distM)))} m)` : "Losfahren"}</button>
       </section>`;
     }).join("");
     this.show(`${this.back()}<h2 class="career__h">Jobs</h2>${rows}`, "jobs");
@@ -459,15 +472,18 @@ export class CareerScreen {
   private stopDrive() {
     this.app?.dispose();
     this.app = null;
-    // after dispose: the App saves its trip and tank while it is taken down
-    this.restoreSandbox?.();
-    this.restoreSandbox = null;
+    // after dispose: the App saves its trip and tank into the drive's own storage while it is taken down
+    this.leaveScope?.();
+    this.leaveScope = null;
     removeEventListener("pagehide", this.onPageHide);
   }
 
-  private restoreSandbox: (() => void) | null = null;
-  /** Registered after the App's own pagehide handlers, so it runs after their saves. */
-  private onPageHide = () => this.restoreSandbox?.();
+  private leaveScope: (() => void) | null = null;
+  /** Saves the running drive's or refuel's progress when the player leaves mid-way (#199). */
+  private keepProgress: (() => void) | null = null;
+  private onPageHide = () => {
+    this.keepProgress?.();
+  };
 
   /** Measures the opponents once (same core, cached), a car per tick so the page stays responsive. */
   private async prepareField(e: RaceEvent, visit: number) {
@@ -503,16 +519,24 @@ export class CareerScreen {
     if (e) await this.prepareField(e, visit);
     if (visit !== this.visit) return;
     if (e?.entry) this.pay(-e.entry);
+    // a station run or job left half-way goes on where it stopped (#199); any other drive leaves the pump
+    const saved = kind === "station" || kind === "job" ? findTrip(c, kind, job?.id) : undefined;
+    // a bit before the stop at the latest: the last metres are driven and braked again (review #200)
+    const resume = saved ? { ...saved, posM: resumePos(saved.posM, kind === "job" ? job!.distM : STATION_M) } : null;
+    if (kind !== "test") c.at = "garage";
     const route: Terrain = kind === "job" ? job!.route : kind === "station" || kind === "test" ? "flat" : kind === "hill" ? HILL_ROUTE : kind === "efficiency" ? ECO.route : "static";
     const host = document.createElement("div");
     host.className = "career__drive";
     this.show("", "drive");
     this.body.append(host);
-    this.restoreSandbox = sandboxSnapshot();
+    // the drive's App gets its own storage: no Sandbox setup (ratios, final drive, tyres …) reaches the career car (#199)
+    this.leaveScope = enterCareerScope();
     setPendingSetup({ kind: "car", vehicleId: lib.id, engineId: lib.engineId, route });
     const app = mountApp(host);
-    addEventListener("pagehide", this.onPageHide);
     this.app = app;
+    addEventListener("pagehide", this.onPageHide);
+    // no free settings in the career (#199): only the bought parts change the car, the career fixes the realism
+    app.lockForCareer();
     const d = app.drivetrain;
     d.tank.setLevel(car.fuelL);
     if (car.stage > 0) app.setTuningStage(car.stage);
@@ -520,7 +544,9 @@ export class CareerScreen {
     app.setCondition(physicsCondition(car.cond));
     // races on their own weather: dry, or the wet qualifying of chapter 5
     if (e) d.setEnvironment({ weather: e.surface ?? "dry" });
-    const fuel0 = car.fuelL;
+    // fuel and time of the part already driven count on (resumed drive)
+    const fuel0 = car.fuelL + (resume?.fuelUsedL ?? 0);
+    const start0 = resume?.posM ?? 0;
     let fuelStart = fuel0;
     // the header's Menü leads back to the garage: the drive is aborted, nothing is paid
     const menu = host.querySelector<HTMLAnchorElement>(".cell__menu");
@@ -550,7 +576,8 @@ export class CareerScreen {
     const w: RunWear = { km: 0, engineWear: 0, tyreWear: 0, clutchMJ: 0, brakeMJ: 0 };
     const mass = d.vehicle.massKg;
     let prevV = 0;
-    let prevPos = 0;
+    let prevPos = start0;
+    let placed = false;
     let pos0 = 0;
     let tree = -1;
     let t = 0;
@@ -573,6 +600,13 @@ export class CareerScreen {
       hold: race,
       onFrame: ({ dt, s, brake, pedal }) => {
         if (done) return;
+        // a resumed drive starts where it was left; set on the first frame, after the App applied the car's engine
+        // (that resets the drivetrain to the start of the route)
+        if (resume && !placed) {
+          placed = true;
+          d.setPosition(resume.posM);
+          return;
+        }
         const ds = d.state;
         const v = ds.speedKmh / 3.6;
         const pos = ds.positionM ?? 0;
@@ -644,13 +678,13 @@ export class CareerScreen {
           if (!done && t > (kind === "hill" ? 900 : 150)) end({}, true);
           return;
         }
-        if (moving < 0 && pos > 0.3) {
+        if (moving < 0 && pos > start0 + 0.3) {
           moving = 0;
           pos0 = kind === "efficiency" || kind === "test" ? pos : 0;
           fuelStart = d.tank.levelL;
         }
         if (moving >= 0) moving += dt;
-        t = Math.max(0, moving);
+        t = Math.max(0, moving) + (resume?.timeS ?? 0);
         if (kind === "efficiency" || kind === "test") {
           const run = moving < 0 ? 0 : pos - pos0;
           const used = Math.max(0, fuelStart - d.tank.levelL);
@@ -669,7 +703,8 @@ export class CareerScreen {
         }
         const left = target - pos;
         main.textContent = kind === "job" ? mmss(t) : `${fmt(Math.max(0, left))} m`;
-        if (Math.abs(left) < 150) sub.textContent = kind === "station" ? "Zapfsäule: anhalten!" : "Kunde: anhalten!";
+        // near the stop or past it: always how far, so a stop beside the door is never silent (#199)
+        if (left < 150) sub.textContent = stopHint(pos, target, kind === "station" ? "Zapfsäule" : "Kunde");
         else if (kind === "job") sub.textContent = `${fmt(Math.max(0, left))} m bis zum Kunden · ${fmt(Math.max(0, fuel0 - d.tank.levelL), 2)} l${fade > 0.15 ? ` · Bremsen ${fmt(fade * 100)} % schwächer` : ""}`;
         if (atStop(pos, ds.speedKmh, target)) end({});
       },
@@ -689,8 +724,11 @@ export class CareerScreen {
       sub.textContent = dnf ? "Nicht im Ziel" : race || kind === "efficiency" ? "Im Ziel!" : kind === "test" ? "Probefahrt zu Ende." : "Angekommen.";
       setTimeout(() => finish(false, out, dnf), race ? 1400 : 600);
     };
-    const finish = (aborted: boolean, out: Partial<DriveOutcome> = {}, dnf = false) => {
+    // leaving the career or the page mid-drive keeps the progress like "Ende" (#199)
+    this.keepProgress = () => finish(true, {}, false, true);
+    const finish = (aborted: boolean, out: Partial<DriveOutcome> = {}, dnf = false, leaving = false) => {
       if (this.app !== app) return;
+      this.keepProgress = null;
       done = true;
       const fuelUsedL = Math.max(0, fuel0 - d.tank.levelL);
       const res: DriveOutcome = { wear: w, fuelUsedL, timeS: t, fade, ...out, aborted: dnf };
@@ -703,8 +741,15 @@ export class CareerScreen {
       car.cond = wearAfterRun(car.cond, w);
       car.km += w.km;
       car.fuelL = d.tank.levelL;
+      // a station run or job left half-way: where it got to, its time and fuel; arrived: done (#199)
+      if (kind === "station" || kind === "job") {
+        if (aborted) keepTrip(c, { kind, ...(job ? { jobId: job.id } : {}), posM: resume && !placed ? resume.posM : Math.max(0, d.state.positionM ?? 0), timeS: t, fuelUsedL });
+        else clearTrip(c, kind, job?.id);
+      }
+      if (kind === "station" && !aborted) c.at = "station";
       this.stopDrive();
       this.save();
+      if (leaving) return;
       const wearCost = PARTS.reduce((s, p) => s + repairCost(p, car.cond[p], lib) - repairCost(p, old[p], lib), 0);
       if (aborted) return this.hub();
       if (kind === "station") return this.pump();
@@ -725,7 +770,8 @@ export class CareerScreen {
     if (ev && (!lib.setup.hybrid || lib.setup.hybrid.plugIn) && (car.soc !== undefined || !lib.engineId)) return this.chargeStation(car, ev);
     const cap = lib.setup.tankL ?? 50;
     const fuel = libraryConfig(lib.engineId).fuel === "diesel" ? "diesel" : "petrol";
-    const price = getSettings().fuelPrice[fuel];
+    // the career's own prices, not the Sandbox setting (review #200)
+    const price = CAREER_FUEL_PRICE[fuel];
     this.show(`
       <section class="plate pump">
         <h2>Tankstelle</h2>
@@ -733,11 +779,27 @@ export class CareerScreen {
         <div class="pump__display num"><span><b data-p="eur">0,00</b> €</span><span><b data-p="l">0,00</b> l</span></div>
         <meter class="pump__tank" min="0" max="${cap}" value="${car.fuelL}" data-p="tank"></meter>
         <button type="button" class="btn btn--primary pump__nozzle" data-act="nozzle">Zapfhahn halten</button>
-        <button type="button" class="btn" data-act="pay">Bezahlen</button>
+        <button type="button" class="btn" data-act="pay">Fertig, weiter</button>
+        <p class="pump__note">Was im Tank ist, ist bezahlt: Du kannst jederzeit aufhören und später weitertanken.</p>
       </section>`, "pump");
     const q = (k: string) => this.body.querySelector<HTMLElement>(`[data-p=${k}]`)!;
     const nozzle = this.body.querySelector<HTMLButtonElement>("[data-act=nozzle]")!;
     let litres = 0;
+    // litres already booked: each stop of the nozzle puts them in the tank and pays them (#199), so leaving the pump
+    // (Menü, reload) keeps what was filled
+    let booked = 0;
+    const commit = () => {
+      if (litres - booked < 1e-4) return;
+      car.fuelL = Math.min(cap, car.fuelL + litres - booked);
+      const bill = fuelCost(litres, price) - fuelCost(booked, price);
+      booked = litres;
+      this.pay(-bill);
+    };
+    this.keepProgress = () => {
+      flowing = false;
+      commit();
+      this.keepProgress = null;
+    };
     let flowing = false;
     let last = 0;
     // a car pump delivers ≈ 35–40 l/min (EU limit 50 l/min) [S]; shown 3× faster
@@ -745,15 +807,16 @@ export class CareerScreen {
       if (!flowing) return;
       const dt = last ? (now - last) / 1000 : 0;
       last = now;
-      const room = cap - car.fuelL - litres;
-      const afford = (c.money - fuelCost(litres, price)) / price;
+      const room = cap - car.fuelL - (litres - booked);
+      const afford = (c.money - (fuelCost(litres, price) - fuelCost(booked, price))) / price;
       const add = Math.max(0, Math.min(room, afford, (dt * 3 * 38) / 60));
       litres += add;
       q("l").textContent = fmt(litres, 2);
       q("eur").textContent = fmt(fuelCost(litres, price), 2);
-      (q("tank") as HTMLMeterElement).value = car.fuelL + litres;
+      (q("tank") as HTMLMeterElement).value = car.fuelL + litres - booked;
       if (room <= 0.01 || afford <= 0.01) {
         flowing = false;
+        commit();
         nozzle.textContent = room <= 0.01 ? "Voll! Klack." : "Geld reicht nicht weiter";
         nozzle.disabled = true;
         return;
@@ -766,14 +829,19 @@ export class CareerScreen {
       last = 0;
       requestAnimationFrame(flow);
     };
-    const stopFlow = () => (flowing = false);
+    const stopFlow = () => {
+      flowing = false;
+      commit();
+    };
     nozzle.addEventListener("pointerdown", startFlow);
     nozzle.addEventListener("keydown", (ev) => (ev.key === " " || ev.key === "Enter") && startFlow());
     for (const ev of ["pointerup", "pointerleave", "pointercancel", "keyup", "blur"]) nozzle.addEventListener(ev, stopFlow);
     this.on("[data-act=pay]", () => {
       stopFlow();
-      car.fuelL = Math.min(cap, car.fuelL + litres);
-      this.pay(-fuelCost(litres, price));
+      this.keepProgress = null;
+      // off from the pump: the next refuel is a drive again
+      c.at = "garage";
+      this.save();
       if (car.fuelL >= cap * 0.9) this.complete("tank1", () => this.hub());
       else if (!this.c!.done.includes("tank1")) this.scene({ id: "half", lines: [["gerd", "Halb voll ist halb leer. Für die Saison brauchst du einen vollen Tank."]] }, () => this.hub());
       else this.hub();

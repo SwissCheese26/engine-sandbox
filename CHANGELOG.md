@@ -4,6 +4,23 @@ Alle sichtbaren Änderungen an der Prüfzelle, neueste zuerst. Aufbau nach [Keep
 
 _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `bun scripts/changelog.ts` ausführen._
 
+## 2026-12-23 – Karriere: eigene Welt, Startauto-Wahl, Fortschritt bleibt
+
+### Neu
+
+- Neue Karriere: Du wählst dein Startauto aus drei alten Kisten von Onkel Heinz, dem sparsamen C1, dem Golf TDI oder dem 116i mit Heckantrieb. Jede hat eigenen Verschleiß und einen eigenen Spruch von Gerd. ([#199](https://github.com/SwissCheese26/engine-sandbox/issues/199), [#200](https://github.com/SwissCheese26/engine-sandbox/issues/200))
+
+### Geändert
+
+- In der Karriere gibt es keine freien Regler mehr: Werkbank, Getriebe, Achsübersetzung, Vmax-Begrenzer, Reifen, Umwelt und Assistenten sind dort gesperrt. Das Auto ändern nur Teile, die du in der Werkstatt kaufst. Der Realismus ist der der Karriere. ([#199](https://github.com/SwissCheese26/engine-sandbox/issues/199), [#200](https://github.com/SwissCheese26/engine-sandbox/issues/200))
+- Abbrechen kostet nichts mehr: Getankte Liter sind gebucht, sobald du den Zapfhahn loslässt, und du bleibst an der Zapfsäule. Eine angefangene Fahrt zur Tankstelle oder Lieferung geht an derselben Stelle weiter, auch nach dem Neuladen. Alte Spielstände behalten Geld und Fortschritt. ([#199](https://github.com/SwissCheese26/engine-sandbox/issues/199), [#200](https://github.com/SwissCheese26/engine-sandbox/issues/200))
+- Die Karriere hat eigene Spritpreise, und der Motor startet dort kalt. Spritpreis und Warmstart aus den Einstellungen gelten nur in der Sandbox. Ein kaputter Spielstand wird vor einer neuen Karriere gesichert. ([#199](https://github.com/SwissCheese26/engine-sandbox/issues/199), [#200](https://github.com/SwissCheese26/engine-sandbox/issues/200))
+
+### Behoben
+
+- Sandbox und Karriere sind streng getrennt: Achsübersetzung, Gänge, Reifen, Tuning oder Antriebstausch aus der Sandbox landen nicht mehr im Karriere-Auto (der C1 fuhr 100 km/h im ersten Gang). Beide laufen parallel, keins setzt das andere zurück. ([#199](https://github.com/SwissCheese26/engine-sandbox/issues/199), [#200](https://github.com/SwissCheese26/engine-sandbox/issues/200))
+- Lieferaufträge: Kurz vor und hinter dem Kunden zeigt das HUD jetzt immer die Meter. Anhalten bis 75 m vor oder hinter der Tür zählt. Bisher passierte beim Halten daneben einfach nichts. ([#199](https://github.com/SwissCheese26/engine-sandbox/issues/199), [#200](https://github.com/SwissCheese26/engine-sandbox/issues/200))
+
 ## 2026-12-19 – Karriere: Kapitel 2–5, Bergrennen, Spritspar-Pokal, Autohaus; Verschleiß spürbar
 
 ### Neu

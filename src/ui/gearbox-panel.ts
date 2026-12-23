@@ -8,6 +8,7 @@
 // stay at the top; settings live in their sections: "Getriebe" (type, final drive, oil cooler, ratios, traction
 // diagram), "Fahrzeug & Reifen" (vehicle kind, ready-made car, governor, body, tyres) and "Umwelt & Assistenten".
 // Every own change is stored for the loaded vehicle only (vehicle-custom.ts).
+import { gameStorage } from "./game-storage.ts";
 import { rangeText } from "./layouts/ev-logic.ts";
 import { TripPanel } from "./trip-panel.ts";
 import { Drivetrain, FuelTank, GEARBOXES, REVERSE_ENGAGE_KMH, VEHICLES, SPEED_LIMIT_RANGE, isAutomaticType, isCommercialKind } from "../core/index.ts";
@@ -85,7 +86,7 @@ export class GearboxPanel {
     this.tankSavedAt = performance.now();
     this.tankSavedL = t.levelL;
     try {
-      localStorage.setItem(TANK_KEY, JSON.stringify({ ...t.toJSON(), vehicle: this.vehiclePanel.carId, kind: this.drivetrain.kind }));
+      gameStorage()?.setItem(TANK_KEY, JSON.stringify({ ...t.toJSON(), vehicle: this.vehiclePanel.carId, kind: this.drivetrain.kind }));
     } catch {
       /* storage unavailable */
     }
@@ -567,7 +568,7 @@ export class GearboxPanel {
 /** Saved tank and the vehicle it belongs to ("" = own vehicle). */
 function loadTank(): { tank: FuelTank; vehicle: string; kind: string } | null {
   try {
-    const raw = JSON.parse(localStorage.getItem(TANK_KEY) ?? "null") as Record<string, unknown> | null;
+    const raw = JSON.parse(gameStorage()?.getItem(TANK_KEY) ?? "null") as Record<string, unknown> | null;
     const tank = FuelTank.fromJSON(raw);
     // older saves have no kind: they were made with a car
     return tank && raw ? { tank, vehicle: typeof raw.vehicle === "string" ? raw.vehicle : "", kind: typeof raw.kind === "string" ? raw.kind : "car" } : null;

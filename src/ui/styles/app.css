@@ -2682,3 +2682,19 @@ kbd {
     margin-top: calc(var(--fs-14) * 1.45 + var(--space-1));
   }
 }
+
+/* Karriere (#199): no free settings in a career drive. Werkbank, gearbox/vehicle/environment plates, the dyno mode,
+   warm start, engine reset, free refuel and free tyres are out; the career's bought parts change the car. */
+.cell[data-career] .bench-toggle,
+.cell[data-career] #werkbank,
+.cell[data-career] .gearbox > .gears,
+.cell[data-career] .gearbox > .vehicle,
+.cell[data-career] .console__group--dyno,
+.cell[data-career] .console__warm,
+.cell[data-career] [data-control="reset"],
+.cell[data-career] [data-control="refuel"],
+.cell[data-career] [data-control="tyre-repair"],
+.cell[data-career] [data-control="charge-open"],
+.cell[data-career] [data-control="ev-fast-forward"] {
+  display: none !important;
+}

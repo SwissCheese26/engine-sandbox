@@ -42,7 +42,7 @@ export async function careerChecks({ browser, base, outDir, failures, errors, la
       localStorage.setItem("pruefzelle.tank", t);
     }, tank);
     await page.click('a.door[data-mode="career"]');
-    await page.click("[data-act=new]");
+    await page.click("[data-start=c1]");
     // intro: five short lines, one at a time
     for (let i = 0; i < 5; i++) await page.click("dialog.talk [data-next]");
     if (await page.isVisible("dialog.talk[open]")) fail("Intro-Dialog bleibt offen");

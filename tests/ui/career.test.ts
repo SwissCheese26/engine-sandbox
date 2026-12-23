@@ -132,7 +132,8 @@ test("going broke gives the side job, fuel and job pay", () => {
   expect(jobPay(220, 400, 300, 0.4, 0.5)).toBe(165);
   expect(jobPay(220, 400, 300, 0.6, 0.5)).toBe(110);
   expect(atStop(1210, 2, 1200)).toBe(true);
-  expect(atStop(1250, 2, 1200)).toBe(false);
+  expect(atStop(1250, 2, 1200)).toBe(true);
+  expect(atStop(1290, 2, 1200)).toBe(false);
   expect(atStop(1200, 10, 1200)).toBe(false);
 });
 
@@ -149,7 +150,7 @@ test("storage is validated: round trip, broken data is rejected", () => {
     f(x);
     return parseCareer(x);
   };
-  expect(bad((x) => (x.v = 3))).toBeNull();
+  expect(bad((x) => (x.v = 4))).toBeNull();
   expect(bad((x) => (x.money = "viel"))).toBeNull();
   expect(bad((x) => (x.cars[0].carId = "car-unbekannt"))).toBeNull();
   expect(bad((x) => (x.cars[0].fuelL = 999))).toBeNull();

@@ -3,6 +3,7 @@
 // built so the cockpit (issue #26) can take the same element.
 // Like the vehicle data, everything here can only be changed at standstill (review PR #39); the choice is kept per
 // browser in localStorage (pruefzelle.environment, pruefzelle.assists).
+import { gameStorage } from "./game-storage.ts";
 import { DEFAULT_ASSISTS, TERRAIN_LABELS, WEATHER_LABELS, altitudeToKpa, isMotorcycleKind, isTerrain, terrainSamples } from "../core/index.ts";
 import type { AssistSettings, Drivetrain, Environment, Terrain, Weather } from "../core/index.ts";
 import { prefs } from "./settings.ts";
@@ -13,7 +14,7 @@ export const ASSIST_KEY = "pruefzelle.assists";
 
 function readJson(key: string): unknown {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = gameStorage()?.getItem(key);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null; // storage blocked or garbage
@@ -22,7 +23,7 @@ function readJson(key: string): unknown {
 
 function writeJson(key: string, value: unknown) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    gameStorage()?.setItem(key, JSON.stringify(value));
   } catch {
     // storage blocked: the setting lasts for this session only
   }

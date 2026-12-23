@@ -34,6 +34,7 @@ import { hybridGearChecks } from "./hybrid-gears.mjs";
 import { photoDesignChecks } from "./photo-design.mjs";
 import { careerChecks } from "./career.mjs";
 import { careerTwoChecks } from "./career2.mjs";
+import { careerWorldChecks } from "./career3.mjs";
 import { tabletChecks } from "./tablet.mjs";
 
 const require = createRequire(import.meta.url);
@@ -1194,6 +1195,8 @@ try {
   for (const [label, viewport, design] of [["mobile", { width: 390, height: 844 }], ["small", { width: 360, height: 740 }, "race"]]) if (!skipped) await careerChecks({ browser, base, outDir, failures, errors, label, viewport, design });
   // Karriere 2 (#42, #191): v1 save into chapter 2, test drive and purchase, hill climb, efficiency, tablet (tests/e2e/career2.mjs)
   for (const [label, viewport] of [["mobile", { width: 390, height: 844 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await careerTwoChecks({ browser, base, outDir, failures, errors, label, viewport });
+  // Karriere #199: Sandbox/career separation (C1 1st gear), starting car, refuel and delivery kept, payout at desktop and 390 px
+  for (const [label, viewport] of [["desktop", { width: 1280, height: 800 }], ["mobile", { width: 390, height: 844 }]]) if (!skipped) await careerWorldChecks({ browser, base, outDir, failures, errors, label, viewport });
   // #108: charging session and Tesla extras at desktop, tablet, 390 and 360 px (tests/e2e/ev-charging.mjs)
   for (const [label, viewport] of [["desktop", { width: 1440, height: 900 }], ["tablet", { width: 820, height: 1180 }], ["mobile", { width: 390, height: 844 }], ["small", { width: 360, height: 740 }]]) if (!skipped) await evChargingChecks({ browser, base, outDir, failures, errors, label, viewport });
   // #193: tablets in portrait and landscape get the touch control bar (tests/e2e/tablet.mjs)

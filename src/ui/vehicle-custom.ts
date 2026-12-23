@@ -3,6 +3,7 @@
 // comes back on that vehicle. Library vehicles are keyed by their id, an own vehicle by "own:<kind>" together with a
 // signature of the setup it was built from (a newly built own vehicle starts from its own factory state).
 // Pure module (no DOM); the storage is passed in, so it is unit-tested.
+import { gameStorage } from "./game-storage.ts";
 import {
   AFTERMARKET_OIL_COOLER_WK, GEARBOX_THERMAL, GEAR_COUNT_MIN, GEAR_RATIO_MAX, GEAR_RATIO_MIN, SPEED_INDEX, SPEED_LIMIT_RANGE, TYRE_TYPES, VEHICLES, gearboxThermalKind,
 } from "../core/index.ts";
@@ -74,7 +75,7 @@ export function setOilCooler(d: Drivetrain, c: OilCooler) {
 export type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 function defaultStore(): Store | null {
   try {
-    return typeof localStorage === "undefined" ? null : localStorage;
+    return gameStorage();
   } catch {
     return null;
   }

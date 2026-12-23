@@ -31,7 +31,7 @@ import { Recorder } from "./recorder.ts";
 import { Schematic } from "./schematic.ts";
 import { SOUND_AVAILABLE, createSound } from "./sound-bridge.ts";
 import { Workbench } from "./workbench.ts";
-import { LAYOUTS, getSettings, onSettingsChange, setSettings, type LayoutId } from "./settings.ts";
+import { LAYOUTS, getSettings, onSettingsChange, setSettings, type LayoutId, type Settings } from "./settings.ts";
 import { CockpitView } from "./layouts/cockpit.ts";
 import { DriveInfo, type LayoutView } from "./layouts/view.ts";
 import { fmtQ } from "./units.ts";
@@ -153,10 +153,12 @@ export class App {
     setBugContext(() => this.bugSections());
     this.unsubscribeSettings = onSettingsChange((st) => {
       if (st.layout !== this.layoutId) this.setLayout(st.layout);
-      this.inputs.damage = st.realism;
-      this.gearbox.drivetrain.setDamageLevel(st.realism);
+      // a career drive keeps the career's realism (#199)
+      this.inputs.damage = this.careerLock ?? st.realism;
+      this.gearbox.drivetrain.setDamageLevel(this.careerLock ?? st.realism);
       this.gearbox.drivetrain.setAutoHold(st.autoHold);
       this.console.syncSettings(st);
+      if (this.careerWarm !== null) this.inputs.startWarm = this.careerWarm;
       this.recorder.syncSettings(st);
       this.syncUnits();
     });
@@ -182,6 +184,29 @@ export class App {
   setCondition(c: { engine: number } & PartCondition) {
     this.sim.setCondition(c.engine);
     this.gearbox.drivetrain.setCondition(c);
+  }
+
+  /** Career (#199): the drive runs with the career's fixed realism and without any free setting. */
+  private careerLock: Settings["realism"] | null = null;
+  private careerWarm: boolean | null = null;
+
+  /**
+   * Career (#199): no free settings. Werkbank, gearbox and vehicle plates (ratios, final drive, Vmax limiter, tyres,
+   * drive swap, E-Tuner), the environment (weather, route, assists) and the dyno mode are taken out (data-career,
+   * app.css); only the career's bought parts change the car. The realism is the career's, not the settings'.
+   */
+  lockForCareer(realism: Settings["realism"] = "real", warm = false) {
+    this.careerLock = realism;
+    this.careerWarm = warm;
+    // the career decides whether the engine is warm (after driving), not the settings' warm start
+    if (this.inputs.startWarm !== warm) {
+      this.inputs.startWarm = warm;
+      this.psim.reset();
+    }
+    this.cell.toggleAttribute("data-career", true);
+    this.cell.classList.remove("bench-open");
+    this.inputs.damage = realism;
+    this.gearbox.drivetrain.setDamageLevel(realism);
   }
 
   /** Career (#42): bought tuning step of the Werkbank. */
@@ -367,6 +392,8 @@ export class App {
         c.setElectric(this.evCfg as EvConfig | null, this.hyCfg);
         // tap on the road line in the cockpit: to the Umwelt panel, route select focused
         c.onWantEnvironment = () => {
+          // the career's world can't be set (#199): no jump to the hidden Umwelt panel
+          if (this.careerLock) return;
           const panel = this.gearbox.environmentPanel.el;
           panel.scrollIntoView({ behavior: "smooth", block: "start" });
           panel.querySelector<HTMLSelectElement>("[data-control=terrain]")?.focus({ preventScroll: true });
