@@ -21,7 +21,7 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-23",
-    title: "Karriere: eigene Welt, Startauto-Wahl, Fortschritt bleibt",
+    title: "Karriere: eigene Welt mit Wetter und Ortskarte, Diagnose, Startauto-Wahl, Fortschritt bleibt",
     items: [
       { kind: "behoben", text: "Sandbox und Karriere sind streng getrennt: Achsübersetzung, Gänge, Reifen, Tuning oder Antriebstausch aus der Sandbox landen nicht mehr im Karriere-Auto (der C1 fuhr 100 km/h im ersten Gang). Beide laufen parallel, keins setzt das andere zurück.", refs: [199, 200] },
       { kind: "geändert", text: "In der Karriere gibt es keine freien Regler mehr: Werkbank, Getriebe, Achsübersetzung, Vmax-Begrenzer, Reifen, Umwelt und Assistenten sind dort gesperrt. Das Auto ändern nur Teile, die du in der Werkstatt kaufst. Der Realismus ist der der Karriere.", refs: [199, 200] },
@@ -29,6 +29,9 @@ export const CHANGELOG: ChangelogEntry[] = [
       { kind: "behoben", text: "Lieferaufträge: Kurz vor und hinter dem Kunden zeigt das HUD jetzt immer die Meter. Anhalten bis 75 m vor oder hinter der Tür zählt. Bisher passierte beim Halten daneben einfach nichts.", refs: [199, 200] },
       { kind: "geändert", text: "Abbrechen kostet nichts mehr: Getankte Liter sind gebucht, sobald du den Zapfhahn loslässt, und du bleibst an der Zapfsäule. Eine angefangene Fahrt zur Tankstelle oder Lieferung geht an derselben Stelle weiter, auch nach dem Neuladen. Alte Spielstände behalten Geld und Fortschritt.", refs: [199, 200] },
       { kind: "geändert", text: "Die Karriere hat eigene Spritpreise, und der Motor startet dort kalt. Spritpreis und Warmstart aus den Einstellungen gelten nur in der Sandbox. Ein kaputter Spielstand wird vor einer neuen Karriere gesichert.", refs: [199, 200] },
+      { kind: "neu", text: "Die Karriere-Welt läuft von selbst: Tage und Uhrzeit vergehen, das Wetter (trocken, Regen, kalt, heiß) wechselt jeden Tag und lässt sich nicht einstellen. Nasse Straße, kalte Reifen und dünne heiße Luft wirken in der Fahrphysik. Der Hub zeigt Tag, Uhrzeit, Wetter und Temperatur.", refs: [199, 201] },
+      { kind: "neu", text: "Reparaturkosten musst du erst herausfinden: Beim Fahren merkst du, was nicht stimmt, zum Beispiel eine rutschende Kupplung, fehlende Leistung, weiche Bremsen oder brummende Reifen. Ohne Diagnose hat Gerd nur Vermutungen. Die Diagnose für 40 € zeigt jeden Fehler mit Teile- und Arbeitspreis, repariert wird einzeln.", refs: [199, 201] },
+      { kind: "neu", text: "Ortskarte von Heimbach: Werkstatt, Tankstelle, Autohaus, Flugplatz, Kandelpass, Höhenstraße und Sägewerk. Antippen und hinfahren: Die kurze Fahrt kostet Sprit und Zeit.", refs: [199, 201] },
     ],
   },
   {
