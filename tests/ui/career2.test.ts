@@ -215,7 +215,7 @@ test("v1 save migrates: bests added, who beat Dennis goes on in chapter 2", () =
     cars: [{ uid: "c1", carId: C1, km: 214_030.2, fuelL: 21.3, stage: 1, cond: { engine: 57.9, clutch: 34, tyres: 24.5, brakes: 44 } }],
   };
   const c = parseCareer(structuredClone(v1))!;
-  expect(c.v).toBe(2);
+  expect(c.v).toBe(3);
   expect(c.chapter).toBe(2);
   expect(c.best).toEqual({ etS: 19.1, vmaxKmh: null, hillS: null, ecoPer100: null });
   expect(c.money).toBe(2140.5);
@@ -227,7 +227,7 @@ test("v1 save migrates: bests added, who beat Dennis goes on in chapter 2", () =
   expect(pendingIntro(c)).toBeNull();
   const mid = parseCareer({ ...structuredClone(v1), done: ["tank1"] })!;
   expect(mid.chapter).toBe(1);
-  expect(parseCareer({ ...structuredClone(v1), v: 3 })).toBeNull();
+  expect(parseCareer({ ...structuredClone(v1), v: 4 })).toBeNull();
   // v2 round trip, an electric car keeps its charge and pack temperature (#108)
   expect(parseCareer(JSON.parse(JSON.stringify(c)))).toEqual(c);
   const ev = parseCareer({ ...structuredClone(v1), cars: [{ ...v1.cars[0]!, soc: 0.35, batteryC: 31 }] })!;

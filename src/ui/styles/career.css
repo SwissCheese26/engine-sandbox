@@ -438,3 +438,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* #199: the pump books each stop of the nozzle; starting car choice */
+.pump__note {
+  margin: 0.5rem 0 0;
+  font-size: 0.9em;
+}
+.startcar__pro,
+.startcar__con {
+  margin: 0.15rem 0;
+}

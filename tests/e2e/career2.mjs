@@ -61,7 +61,7 @@ export async function careerTwoChecks({ browser, base, outDir, failures, errors,
     if (lines.length < 4) fail(`Intro zu kurz (${lines.length} Zeilen)`);
     if (!/Kapitel 2/.test(await page.textContent(".chapter h3"))) fail("Werkstatt zeigt nicht Kapitel 2");
     if (!(await page.isVisible(".gdoor.is-hot[data-act=dealer]"))) fail("Autohaus nicht als nächstes Ziel markiert");
-    if ((await career(page)).v !== 2) fail("Spielstand nicht auf v2 migriert");
+    if ((await career(page)).v !== 3) fail("Spielstand nicht auf v3 migriert");
     if ((await overflow(page)) > 0) fail("Werkstatt (Kapitel 2) scrollt horizontal");
     await shot("hub");
 
