@@ -5,6 +5,7 @@
 // No horizontal overflow at 390/360 px and on a tablet.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { arrive } from "./career-travel.mjs";
 
 const FIXTURE = readFileSync(new URL("./fixtures/career-v1-chapter1-done.json", import.meta.url), "utf8");
 const money = (page) => page.$eval(".career__money", (e) => Number(e.textContent.replace(/[^\d-]/g, "")));
@@ -24,6 +25,7 @@ async function talk(page, choice) {
 
 /** Engine on and a forward gear; `jump` moves the car along the route once it rolls (m). */
 async function start(page, viewport) {
+  await arrive(page);
   await page.waitForSelector(".rhud", { timeout: 90000 });
   await page.waitForTimeout(500);
   await page.mouse.click(viewport.width / 2, 5);
@@ -67,6 +69,7 @@ export async function careerTwoChecks({ browser, base, outDir, failures, errors,
 
     // dealer: test drive the Golf, then buy it
     await page.click("[data-act=dealer]");
+    await arrive(page);
     if ((await overflow(page)) > 0) fail("Autohaus scrollt horizontal");
     await shot("dealer");
     const price = Number((await page.$eval("[data-buy=s-golf6]", (b) => b.closest("li").querySelector(".num b").textContent)).replace(/[^\d]/g, ""));
@@ -157,6 +160,7 @@ export async function careerTwoChecks({ browser, base, outDir, failures, errors,
     await page.goto(base + "#career");
     if ((await overflow(page)) > 0) fail("Werkstatt scrollt auf dem Tablet horizontal");
     await page.click("[data-act=dealer]");
+    await arrive(page);
     if ((await overflow(page)) > 0) fail("Autohaus scrollt auf dem Tablet horizontal");
     if (label === "mobile") await page.screenshot({ path: join(outDir, "tablet-career2-dealer.png"), fullPage: true });
     console.log(`${label}: Karriere 2 ok (Kauf ${price} €, Bergrennen ${prize.trim()})`);

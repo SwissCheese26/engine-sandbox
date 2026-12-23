@@ -7,6 +7,7 @@ import { libraryConfig } from "./engine-library.ts";
 import { applyTuningStage, type TuningStage } from "./tuning.ts";
 import { VEHICLE_LIBRARY, type LibraryCar } from "./vehicle-library.ts";
 import type { RaceType } from "./career-race.ts";
+import { DAY_START_MIN, SYMPTOMS, placeOf, worldEnvironment, type PlaceId } from "./career-world.ts";
 import { CHAPTERS, SCENES, type Chapter, type Choice, type Objective, type Scene } from "./career-story.ts";
 
 export const CAREER_KEY = "pruefzelle.career";
@@ -29,18 +30,28 @@ export interface CareerCar {
   stage: TuningStage;
   /** Condition per part, % (100 = new). */
   cond: Record<Part, number>;
+  /** Odometer at the last diagnosis (#199): its findings hold for DIAG_VALID_KM. */
+  diagKm?: number;
+  /** Symptoms felt on the road since the part was last repaired (#199, SymptomId). */
+  felt?: string[];
+  /** When it was last driven (absMinute of the world): the engine is warm for WARM_MIN after it (review #201). */
+  warmAt?: number;
 }
 
-/** Where the player stands (#199): at the workshop, or still at the station after (part of) a refuel. */
-export type CareerSpot = "garage" | "station";
+/** Where the player stands (#199): a place of the town map; races and jobs start and end at the workshop. */
+export type CareerSpot = PlaceId;
 
 /**
  * A drive left half-way (#199): the station run or a delivery job keeps how far it got, the time and the fuel used,
  * and goes on from there next time (also after a reload).
  */
 export interface CareerTrip {
-  kind: "station" | "job";
+  /** "travel": a trip over the town map to `to` (the old station run is a trip to the station). */
+  kind: "travel" | "job";
   jobId?: string;
+  to?: PlaceId;
+  /** Where a trip started: it only resumes from there (review #201). */
+  from?: PlaceId;
   posM: number;
   timeS: number;
   fuelUsedL: number;
@@ -50,7 +61,9 @@ export interface CareerState {
   v: 3;
   /** Where the player stands (default the workshop). */
   at: CareerSpot;
-  /** Station runs and jobs left half-way, one per destination, each resumed at its position. */
+  /** The career's own world (#199): seed of its weather, the day and the time of day, minutes after midnight. */
+  world: { seed: number; day: number; minute: number };
+  /** Trips and jobs left half-way, one per destination, each resumed at its position. */
   trips: CareerTrip[];
   money: number;
   chapter: number;
@@ -103,12 +116,17 @@ export const START_CARS: StartCar[] = [
 ];
 
 /** A new career with the chosen beater (default the C1, Arthur's #42 Schrottkarre). */
-export function newCareer(startId = "c1"): CareerState {
+export function newCareer(startId = "c1", seed = newSeed()): CareerState {
   const s = START_CARS.find((x) => x.id === startId) ?? START_CARS[0]!;
   return {
-    v: 3, at: "garage", trips: [], money: START_MONEY, chapter: 1, done: [], bet: 0, sideJobs: 0, best: { etS: null, vmaxKmh: null, hillS: null, ecoPer100: null }, active: s.id,
+    v: 3, at: "werkstatt", world: { seed, day: 1, minute: DAY_START_MIN }, trips: [], money: START_MONEY, chapter: 1, done: [], bet: 0, sideJobs: 0, best: { etS: null, vmaxKmh: null, hillS: null, ecoPer100: null }, active: s.id,
     cars: [{ uid: s.id, carId: s.carId, km: s.km, fuelL: s.fuelL, stage: 0, cond: { ...s.cond } }],
   };
+}
+
+/** A new world's seed: every career gets its own weather. */
+export function newSeed(): number {
+  return Math.floor(Math.random() * 2 ** 31);
 }
 
 /** The intro scene with the chosen beater's line from Gerd (#199). */
@@ -123,13 +141,14 @@ export function startCarOf(c: CareerState): StartCar {
   return START_CARS.find((s) => s.carId === c.cars[0]?.carId) ?? START_CARS[0]!;
 }
 
-/** One trip per destination: the station run, or a job by its id. */
-export function tripKey(t: Pick<CareerTrip, "kind" | "jobId">): string {
-  return t.kind === "job" ? `job:${t.jobId}` : t.kind;
+/** One trip per destination: a place of the map, or a job by its id. */
+export function tripKey(t: Pick<CareerTrip, "kind" | "jobId" | "to">): string {
+  return t.kind === "job" ? `job:${t.jobId}` : `travel:${t.to}`;
 }
 
-export function findTrip(c: CareerState, kind: CareerTrip["kind"], jobId?: string): CareerTrip | undefined {
-  return c.trips.find((t) => tripKey(t) === tripKey({ kind, jobId }));
+/** The trip to a place (id = PlaceId) or of a job (id = job id). */
+export function findTrip(c: CareerState, kind: CareerTrip["kind"], id?: string): CareerTrip | undefined {
+  return c.trips.find((t) => tripKey(t) === tripKey({ kind, jobId: id, to: id as PlaceId }));
 }
 
 /** Keeps a trip left half-way (replaces the earlier one to the same destination). */
@@ -138,8 +157,8 @@ export function keepTrip(c: CareerState, t: CareerTrip) {
 }
 
 /** Arrived: only this destination's trip is done, the others stay (review #200). */
-export function clearTrip(c: CareerState, kind: CareerTrip["kind"], jobId?: string) {
-  c.trips = c.trips.filter((x) => tripKey(x) !== tripKey({ kind, jobId }));
+export function clearTrip(c: CareerState, kind: CareerTrip["kind"], id?: string) {
+  c.trips = c.trips.filter((x) => tripKey(x) !== tripKey({ kind, jobId: id, to: id as PlaceId }));
 }
 
 /** A resumed drive starts at least this far before its stop, so it still has to be driven up to and braked (review #200). */
@@ -164,9 +183,13 @@ function parseTrip(t: unknown): CareerTrip | undefined {
   const posM = num(x.posM, 0, 1e5);
   const timeS = num(x.timeS, 0, 1e5);
   const fuelUsedL = num(x.fuelUsedL, 0, 200);
-  if ((x.kind !== "station" && x.kind !== "job") || posM === null || timeS === null || fuelUsedL === null) return undefined;
-  if (x.kind === "job" && !JOBS.some((j) => j.id === x.jobId)) return undefined;
-  return { kind: x.kind, ...(x.kind === "job" ? { jobId: x.jobId as string } : {}), posM, timeS, fuelUsedL };
+  if (posM === null || timeS === null || fuelUsedL === null) return undefined;
+  if (x.kind === "job") return JOBS.some((j) => j.id === x.jobId) ? { kind: "job", jobId: x.jobId as string, posM, timeS, fuelUsedL } : undefined;
+  // an older half-way station run is a trip to the station
+  const to = x.kind === "station" ? "tanke" : x.kind === "travel" && typeof x.to === "string" && placeOf(x.to) ? (x.to as PlaceId) : null;
+  // the old station run always started at the workshop
+  const from = x.kind === "station" ? "werkstatt" : typeof x.from === "string" && placeOf(x.from) ? (x.from as PlaceId) : undefined;
+  return to ? { kind: "travel", to, ...(from ? { from } : {}), posM, timeS, fuelUsedL } : undefined;
 }
 
 const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
@@ -204,7 +227,10 @@ export function parseCareer(raw: unknown): CareerState | null {
     const soc = x.soc === undefined ? undefined : num(x.soc, 0, 1);
     const batteryC = x.batteryC === undefined ? undefined : num(x.batteryC, -40, 80);
     if (soc === null || batteryC === null) return null;
-    cars.push({ uid: x.uid, carId: lib.id, km, fuelL, ...(soc === undefined ? {} : { soc }), ...(batteryC === undefined ? {} : { batteryC }), stage: stage as TuningStage, cond: cc });
+    const diagKm = num(x.diagKm, 0, 5e6);
+    const warmAt = num(x.warmAt, 0, 1e9);
+    const felt = Array.isArray(x.felt) ? x.felt.filter((f): f is string => typeof f === "string" && f in SYMPTOMS) : [];
+    cars.push({ uid: x.uid, carId: lib.id, km, fuelL, ...(diagKm === null ? {} : { diagKm }), ...(warmAt === null ? {} : { warmAt }), ...(felt.length ? { felt } : {}), ...(soc === undefined ? {} : { soc }), ...(batteryC === undefined ? {} : { batteryC }), stage: stage as TuningStage, cond: cc });
   }
   if (!cars.length || !cars.some((c) => c.uid === r.active)) return null;
   const best = (r.best && typeof r.best === "object" ? r.best : {}) as Record<string, unknown>;
@@ -213,8 +239,15 @@ export function parseCareer(raw: unknown): CareerState | null {
   const rawTrips = Array.isArray(r.trips) ? (r.trips as unknown[]) : r.trip ? [r.trip] : [];
   const trips: CareerTrip[] = [];
   for (const t of rawTrips.map(parseTrip)) if (t && !trips.some((x) => tripKey(x) === tripKey(t))) trips.push(t);
+  const w = (r.world && typeof r.world === "object" ? r.world : {}) as Record<string, unknown>;
+  const seed = num(w.seed, 0, 2 ** 32);
+  const day = num(w.day, 1, 1e6);
+  const minute = num(w.minute, 0, 24 * 60);
+  // a save without a world (v2, early v3) gets one, starting today in the morning
+  const world = seed !== null && day !== null && minute !== null ? { seed: Math.floor(seed), day: Math.floor(day), minute } : { seed: newSeed(), day: 1, minute: DAY_START_MIN };
+  const at: PlaceId = r.at === "station" ? "tanke" : typeof r.at === "string" && placeOf(r.at) ? (r.at as PlaceId) : "werkstatt";
   return {
-    v: 3, at: r.at === "station" ? "station" : "garage", trips, money, bet, sideJobs: Math.floor(sideJobs), cars, active: r.active as string, done,
+    v: 3, at, world, trips, money, bet, sideJobs: Math.floor(sideJobs), cars, active: r.active as string, done,
     chapter: r.v === 1 && chapter === 1 && done.includes("rival1") ? 2 : Math.floor(chapter),
     best: { etS: num(best.etS, 0, 999), vmaxKmh: num(best.vmaxKmh, 0, 999), hillS: num(best.hillS, 0, 9999), ecoPer100: num(best.ecoPer100, 0, 99) },
   };
@@ -606,6 +639,14 @@ export const EVENTS: RaceEvent[] = [
     rival: { name: "Dennis", carId: "car-vw-golf7-gti", reactionS: 0.25, shiftShare: 0.97 }, objective: "rival5",
   },
 ];
+
+/**
+ * A race under the day's weather (review #201): on a wet day it is a wet race for the player, the opponents' runs
+ * and the index times alike; the rain qualifying of chapter 5 is wet anyway.
+ */
+export function raceToday(e: RaceEvent, world: { seed: number; day: number; minute: number }): RaceEvent {
+  return e.surface || worldEnvironment(world.seed, world.day, world.minute).weather !== "wet" ? e : { ...e, surface: "wet" };
+}
 
 /** Events the player can enter now: from their chapter on; Vmax once the first job paid, the others after their objective's prerequisite. */
 export function eventOpen(c: CareerState, e: RaceEvent): boolean {

@@ -4,11 +4,15 @@ Alle sichtbaren Änderungen an der Prüfzelle, neueste zuerst. Aufbau nach [Keep
 
 _Diese Datei wird erzeugt: Einträge stehen in `src/data/changelog.ts`, danach `bun scripts/changelog.ts` ausführen._
 
-## 2026-12-23 – Karriere: eigene Welt, Startauto-Wahl, Fortschritt bleibt
+## 2026-12-23 – Karriere: eigene Welt mit Wetter und Ortskarte, Diagnose, Startauto-Wahl, Fortschritt bleibt
 
 ### Neu
 
 - Neue Karriere: Du wählst dein Startauto aus drei alten Kisten von Onkel Heinz, dem sparsamen C1, dem Golf TDI oder dem 116i mit Heckantrieb. Jede hat eigenen Verschleiß und einen eigenen Spruch von Gerd. ([#199](https://github.com/SwissCheese26/engine-sandbox/issues/199), [#200](https://github.com/SwissCheese26/engine-sandbox/issues/200))
+- Die Karriere-Welt läuft von selbst: Tage und Uhrzeit vergehen, das Wetter (trocken, Regen, kalt, heiß) wechselt jeden Tag und lässt sich nicht einstellen. Nasse Straße, kalte Reifen und dünne heiße Luft wirken in der Fahrphysik. Der Hub zeigt Tag, Uhrzeit, Wetter und Temperatur. ([#199](https://github.com/SwissCheese26/engine-sandbox/issues/199), [#201](https://github.com/SwissCheese26/engine-sandbox/issues/201))
+- Reparaturkosten musst du erst herausfinden: Beim Fahren merkst du, was nicht stimmt, zum Beispiel eine rutschende Kupplung, fehlende Leistung, weiche Bremsen oder brummende Reifen. Ohne Diagnose hat Gerd nur Vermutungen. Die Diagnose für 40 € zeigt jeden Fehler mit Teile- und Arbeitspreis, repariert wird einzeln. ([#199](https://github.com/SwissCheese26/engine-sandbox/issues/199), [#201](https://github.com/SwissCheese26/engine-sandbox/issues/201))
+- Ortskarte von Heimbach: Werkstatt, Tankstelle, Autohaus, Flugplatz, Kandelpass, Höhenstraße und Sägewerk. Antippen und hinfahren: Die kurze Fahrt kostet Sprit und Zeit. ([#199](https://github.com/SwissCheese26/engine-sandbox/issues/199), [#201](https://github.com/SwissCheese26/engine-sandbox/issues/201))
+- Wer irgendwo hin will, fährt hin: Rennen, Lieferungen, Werkstatt, Autohaus und Feierabend liegen an ihren Orten. Bei Regen fahren auch die Gegner nass. Den genauen Verschleiß siehst du erst nach der Diagnose. Der Motor ist nur kurz nach einer Fahrt warm. Liegengeblieben? Reservekanister oder Abschleppwagen. ([#199](https://github.com/SwissCheese26/engine-sandbox/issues/199), [#201](https://github.com/SwissCheese26/engine-sandbox/issues/201))
 
 ### Geändert
 

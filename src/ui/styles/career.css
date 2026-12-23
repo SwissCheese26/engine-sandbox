@@ -448,3 +448,127 @@
 .startcar__con {
   margin: 0.15rem 0;
 }
+
+/* #199: the world runs by itself (day, time, weather), the town map, symptoms while driving, the diagnosis */
+.world {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-plate);
+  background: var(--hammer-deep);
+  border: 1px solid var(--hammer-light);
+  font-size: var(--fs-14);
+}
+.world__wx {
+  font-weight: 600;
+}
+.world__wx--wet {
+  color: #7fb4e8;
+}
+.world__wx--cold {
+  color: #bfe3ff;
+}
+.world__wx--warm {
+  color: var(--signal);
+}
+.tmap h3 {
+  margin: 0 0 var(--space-2);
+}
+.tmap__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 46vh;
+  background: #26332c;
+  border-radius: 6px;
+}
+.tmap__road {
+  stroke: #8d9a8f;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.tmap__pin circle {
+  fill: var(--alu-shade);
+  stroke: var(--hammer-deep);
+  stroke-width: 0.6;
+}
+.tmap__pin.is-here circle {
+  fill: var(--signal);
+}
+.tmap__pin.is-here .tmap__halo {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 0.6;
+}
+.tmap__label {
+  fill: #dfe6df;
+  font-size: 3px;
+  paint-order: stroke;
+  stroke: #26332c;
+  stroke-width: 0.8px;
+}
+.tmap__list {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-2);
+}
+.tmap__go {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+.tmap__go small {
+  font-weight: 400;
+  opacity: 0.8;
+}
+.tmap__go[aria-current] {
+  border-color: var(--signal);
+}
+.rhud__sym {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  padding: var(--space-1) var(--space-4);
+  background: rgba(20, 24, 22, 0.92);
+  color: var(--signal);
+  font-size: var(--fs-14);
+  pointer-events: none;
+}
+.rhud__sym:empty {
+  display: none;
+}
+.shop__hint {
+  font-style: italic;
+  text-align: right;
+}
+.fault small {
+  display: block;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.fault--schwer > span > b {
+  color: var(--ink-torque);
+}
+@media (min-width: 760px) {
+  .garage > .world,
+  .garage > .tmap {
+    grid-column: 1 / -1;
+  }
+}
+/* review #201: no exact wear before a diagnosis, only what was felt or seen */
+.garage__cond .garage__guess small {
+  grid-column: 2 / -1;
+  font-style: italic;
+  opacity: 0.85;
+}

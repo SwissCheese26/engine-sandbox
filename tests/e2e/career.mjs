@@ -3,12 +3,15 @@
 // A red light (gas before green) disqualifies. The race runs in the Prüfzelle (390 px) and in the cockpit with the
 // Renn-Dash design (360 px). No horizontal overflow; the Sandbox's stored tank survives the career drives.
 import { join } from "node:path";
+import { arrive } from "./career-travel.mjs";
 
 const money = (page) => page.$eval(".career__money", (e) => Number(e.textContent.replace(/[^\d-]/g, "")));
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 /** Into the race App: ignition, starter, first gear; optionally the cockpit with a design. */
 async function stage(page, viewport, design) {
+  // the drive to the airfield first (#199)
+  await arrive(page);
   await page.waitForSelector(".rhud", { timeout: 30000 });
   await page.waitForTimeout(500);
   if (design) {
@@ -117,6 +120,10 @@ export async function careerChecks({ browser, base, outDir, failures, errors, la
 
     // Werkstatt: new tyres, Stage 1
     await page.click("[data-act=shop]");
+    await arrive(page);
+    // repair costs are found out first (#199): the diagnosis
+    await page.click("[data-act=diag]");
+    await page.waitForTimeout(1000);
     const m2 = await money(page);
     const fix = await page.textContent("[data-fix=tyres]");
     const cost = Number(fix.replace(/[^\d]/g, ""));

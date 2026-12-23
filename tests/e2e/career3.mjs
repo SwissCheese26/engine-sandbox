@@ -1,8 +1,11 @@
 // Karriere (#199), run from smoke.mjs: the Sandbox's C1 with an extreme final drive does not leak into the career's C1
 // (1st gear tops out at factory speed), the career drive has no free settings, a starting car is picked from three,
 // a refuel left half-way keeps the litres and the place at the pump, a delivery left half-way resumes where it
-// stopped (also after a reload) and pays out at the door with Gerd's reaction and the chapter goal ticked.
+// stopped (also after a reload) and pays out at the door with Gerd's reaction and the chapter goal ticked. The world
+// shows its day, time and weather in the hub; the station is reached over the town map; the workshop's diagnosis
+// shows the faults with part and labour prices, then a fault is repaired.
 import { join } from "node:path";
+import { arrive } from "./career-travel.mjs";
 
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const save = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("pruefzelle.career") ?? "null"));
@@ -72,10 +75,13 @@ export async function careerWorldChecks({ browser, base, outDir, failures, error
     await closeTalk(page);
     await page.waitForSelector(".garage");
     await noOverflow("Hub");
+    const world = await page.textContent(".world");
+    if (!/Tag 1/.test(world) || !/(Trocken|Regen|Kalt|Heiß)/.test(world) || !/°C/.test(world)) fail(`Hub zeigt Tag/Wetter nicht: ${world}`);
+    if (!(await page.isVisible(".tmap__pin.is-here"))) fail("Karte ohne Du-bist-hier");
     await shot("hub");
 
-    // --- station drive: factory C1, no free settings --------------------------------------------------------------
-    await page.click("[data-act=station]");
+    // --- over the map to the station: factory C1, no free settings -----------------------------------------------
+    await page.click('[data-go="tanke"]');
     await page.waitForSelector(".rhud", { timeout: 30000 });
     await page.waitForTimeout(300);
     const careerG1 = await gear1(page);
@@ -107,7 +113,7 @@ export async function careerWorldChecks({ browser, base, outDir, failures, error
     const s1 = await save(page);
     if (!(s1.cars[0].fuelL > fuel0 + 1)) fail(`getankte Liter nach Abbruch weg (${fuel0} → ${s1.cars[0].fuelL} l)`);
     if (!(s1.money < money0)) fail("getankte Liter nicht bezahlt");
-    if (s1.at !== "station") fail(`Position an der Tankstelle nicht gespeichert (${s1.at})`);
+    if (s1.at !== "tanke") fail(`Position an der Tankstelle nicht gespeichert (${s1.at})`);
     await page.goto(base + "#career");
     await page.waitForSelector(".garage");
     await closeTalk(page);
@@ -121,7 +127,10 @@ export async function careerWorldChecks({ browser, base, outDir, failures, error
     await page.waitForSelector(".garage");
     await page.click("[data-act=jobs]");
     await page.click("[data-job=job1]");
-    await page.waitForSelector(".rhud", { timeout: 30000 });
+    // first over the map to the sawmill, then the delivery starts there
+    await arrive(page);
+    await page.waitForSelector(".career__drive[data-kind=job] .rhud", { timeout: 30000 });
+    await page.waitForTimeout(400);
     await page.evaluate(() => window.__pruefzelle.drivetrain.setPosition(1500));
     await page.waitForTimeout(200);
     await page.click(".screen--career .cell__menu");
@@ -153,6 +162,28 @@ export async function careerWorldChecks({ browser, base, outDir, failures, error
     await closeTalk(page);
     const goal = await page.$$eval(".chapter__goals li.is-done", (l) => l.map((x) => x.textContent).join("|"));
     if (!/Lieferauftrag/.test(goal)) fail(`Kapitelziel Lieferauftrag nicht abgehakt (${goal})`);
+
+    // --- workshop: diagnosis, prices, repair one fault ----------------------------------------------------------
+    // the workshop is a drive away from the sawmill (review #201)
+    if (!(await page.isVisible(".garage__guess"))) fail("Hub zeigt ohne Diagnose genaue Verschleißwerte");
+    await page.click("[data-act=shop]");
+    await arrive(page);
+    await page.waitForSelector("[data-act=diag]");
+    if (await page.$("[data-fix]")) fail("Reparaturpreise ohne Diagnose sichtbar");
+    if (!/Kupplung\?/.test(await page.textContent(".shop__list"))) fail("kein vager Hinweis zur Kupplung ohne Diagnose");
+    const m3 = (await save(page)).money;
+    await page.click("[data-act=diag]");
+    await page.waitForSelector("[data-fix=clutch]");
+    if (!((await save(page)).money < m3)) fail("Diagnose kostet nichts");
+    const row = await page.textContent(".fault:has([data-fix=clutch])");
+    if (!/Teile/.test(row) || !/Arbeit/.test(row)) fail(`Befund ohne Teile/Arbeit: ${row}`);
+    await noOverflow("Werkstatt mit Befund");
+    await shot("diagnose");
+    const m4 = (await save(page)).money;
+    await page.click("[data-fix=clutch]");
+    await page.waitForTimeout(200);
+    const s4 = await save(page);
+    if (s4.cars[0].cond.clutch !== 100 || !(s4.money < m4)) fail("Kupplung nicht repariert/bezahlt");
 
     // --- the Sandbox still has its own C1 ----------------------------------------------------------------------------
     const after = await page.evaluate(() => localStorage.getItem("pruefzelle.vehicleCustom"));
