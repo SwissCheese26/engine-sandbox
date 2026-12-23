@@ -96,7 +96,7 @@ describe("save migration and progress (#199)", () => {
       cars: [{ uid: "c1", carId: BEATER_ID, km: 215_300, fuelL: 12, stage: 1, cond: { engine: 55, clutch: 30, tyres: 20, brakes: 40 } }] };
     const c = parseCareer(v2)!;
     expect(c.v).toBe(3);
-    expect(c.at).toBe("garage");
+    expect(c.at).toBe("werkstatt");
     expect(c.money).toBe(812.5);
     expect(c.chapter).toBe(3);
     expect(c.done).toEqual(v2.done);
@@ -106,14 +106,14 @@ describe("save migration and progress (#199)", () => {
 
   test("a station stop and jobs left half-way survive a reload; broken trips are dropped", () => {
     const c = newCareer();
-    c.at = "station";
+    c.at = "tanke";
     keepTrip(c, { kind: "job", jobId: "job1", posM: 1800, timeS: 95, fuelUsedL: 0.2 });
-    keepTrip(c, { kind: "station", posM: 600, timeS: 40, fuelUsedL: 0.05 });
+    keepTrip(c, { kind: "travel", to: "tanke", from: "werkstatt", posM: 600, timeS: 40, fuelUsedL: 0.05 });
     const back = parseCareer(JSON.parse(JSON.stringify(c)))!;
-    expect(back.at).toBe("station");
+    expect(back.at).toBe("tanke");
     expect(back.trips).toEqual(c.trips);
     expect(parseCareer({ ...c, trips: [{ kind: "job", jobId: "nope", posM: 1, timeS: 1, fuelUsedL: 0 }] })!.trips).toEqual([]);
-    expect(parseCareer({ ...c, trips: [{ kind: "station", posM: -5, timeS: 1, fuelUsedL: 0 }] })!.trips).toEqual([]);
+    expect(parseCareer({ ...c, trips: [{ kind: "travel", to: "nirgends", posM: 5, timeS: 1, fuelUsedL: 0 }] })!.trips).toEqual([]);
     // an early v3 save with one trip
     const { trips: _t, ...early } = c;
     expect(parseCareer({ ...early, trip: { kind: "job", jobId: "job1", posM: 10, timeS: 1, fuelUsedL: 0 } })!.trips.length).toBe(1);
@@ -122,9 +122,9 @@ describe("save migration and progress (#199)", () => {
   test("arriving at the station keeps a job left half-way (review #200)", () => {
     const c = newCareer();
     keepTrip(c, { kind: "job", jobId: "job1", posM: 1800, timeS: 95, fuelUsedL: 0.2 });
-    keepTrip(c, { kind: "station", posM: 600, timeS: 40, fuelUsedL: 0.05 });
-    clearTrip(c, "station");
-    expect(findTrip(c, "station")).toBeUndefined();
+    keepTrip(c, { kind: "travel", to: "tanke", from: "werkstatt", posM: 600, timeS: 40, fuelUsedL: 0.05 });
+    clearTrip(c, "travel", "tanke");
+    expect(findTrip(c, "travel", "tanke")).toBeUndefined();
     expect(findTrip(c, "job", "job1")?.posM).toBe(1800);
   });
 

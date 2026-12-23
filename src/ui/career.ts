@@ -4,9 +4,9 @@
 // src/data/career-race.ts, the economy and the story from src/data/career.ts.
 import type { EvConfig, Terrain } from "../core/index.ts";
 import {
-  CAREER_AMBIENT_C, CHAPTERS, START_CARS, introScene, EVENTS, JOB1, PARTS, PART_LABEL, SCENES, STAGE_CHAPTER, STATION_M, TEST_DRIVE, WHO, activeCar, advanceChapter, applyChoice, atStop,
+  CHAPTERS, START_CARS, introScene, EVENTS, JOB1, PARTS, PART_LABEL, SCENES, STAGE_CHAPTER, STATION_M, TEST_DRIVE, WHO, activeCar, advanceChapter, applyChoice, atStop,
   buyCar, buyPrice, stopHint, findTrip, keepTrip, clearTrip, resumePos, CAREER_FUEL_PRICE, carValue, chapterGoals, chapterOf, dealerStock, eventOpen, fuelCost, jobPay, jobsOpen, libOf, loadCareer, maxBet, newCareer,
-  markIntroSeen, objectiveMet, openObjectives, packTempOf, pendingIntro, recordWin, partPrice, physicsCondition, prizeFor, purseOf, repairAllCost, repairCost, repairDiscount, saveCareer, sceneFor,
+  markIntroSeen, objectiveMet, openObjectives, packTempOf, pendingIntro, recordWin, physicsCondition, prizeFor, purseOf, repairAllCost, repairCost, repairDiscount, saveCareer, sceneFor,
   seasonDone, sellCar, sellPrice, settleSideJobs, sideJobAvailable, sideJobPay, stagePrice, stagePs, stockAsCar, wearAfterRun,
   type CareerCar, type CareerState, type Job, type Part, type RaceEvent, type RunWear, type Scene, type StockCar,
 } from "../data/career.ts";
@@ -23,12 +23,16 @@ import { fmt } from "./format.ts";
 import { ChargePanel } from "./charge-panel.ts";
 import { setPendingSetup } from "./sandbox-setup.ts";
 import { enterCareerScope } from "./game-storage.ts";
+import {
+  DIAG_FEE, DIAG_VALID_KM, PLACES, ROADS, SYMPTOMS, advanceClock, coupledRpm, diagnose, diagnosisValid, placeOf, symptomsOf, timeLabel, travelCost, vagueHint,
+  weatherOf, worldEnvironment, ambientAt, type PlaceId, type SymptomId,
+} from "../data/career-world.ts";
 
 const eur = (v: number) => `${Math.round(v).toLocaleString("de-DE")} €`;
 const sec = (v: number) => `${fmt(v, 2)} s`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-type DriveKind = RaceType | "station" | "job" | "test";
+type DriveKind = RaceType | "travel" | "job" | "test";
 
 const mmss = (t: number) => `${fmt(Math.floor(t / 60), 0)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 const TYPE_SUB: Record<RaceType, string> = { drag: "Viertelmeile", vmax: "Vmax", hill: "Bergrennen", efficiency: "Effizienz" };
@@ -207,6 +211,7 @@ export class CareerScreen {
     const bill = next?.cost;
     this.show(`
       <section class="garage">
+        ${this.worldStrip()}
         <div class="garage__car" data-c="car">
           <h2 class="garage__name">${esc(lib.name)}</h2>
           <p class="garage__meta num">${fmt(car.km)} km · ${STAGE_LABELS[car.stage]} · Wert ${eur(carValue(car))}</p>
@@ -215,11 +220,12 @@ export class CareerScreen {
         </div>
         <div class="garage__doors">
           ${door("races", "Rennen", types || "Viertelmeile, Vmax, Duell", hot("races"))}
-          ${door("shop", "Werkstatt", `Reparatur ${eur(repairAllCost(car, disc))}, Tuning`)}
-          ${door("station", "Tankstelle", c.at === "station" ? "Du stehst an der Zapfsäule" : findTrip(c, "station") ? `unterwegs, noch ${fmt(Math.max(0, STATION_M - findTrip(c, "station")!.posM) / 1000, 1)} km` : `${fmt(STATION_M / 1000, 1)} km die Straße runter`, hot("station"))}
+          ${door("shop", "Werkstatt", diagnosisValid(car) ? `Reparatur ${eur(repairAllCost(car, disc))}, Tuning` : `Diagnose ${eur(DIAG_FEE)}, Tuning`)}
+          ${door("station", "Tankstelle", c.at === "tanke" ? "Du stehst an der Zapfsäule" : findTrip(c, "travel", "tanke") ? `unterwegs, noch ${fmt(Math.max(0, (travelCost(c.at, "tanke", 6)?.distM ?? STATION_M) - findTrip(c, "travel", "tanke")!.posM) / 1000, 1)} km` : `${fmt((travelCost(c.at, "tanke", 6)?.distM ?? STATION_M) / 1000, 1)} km bis hin`, hot("station"))}
           ${door("jobs", "Jobs", jobsOpen(c).length > 1 ? "Lieferfahrten, Alm" : "Lieferfahrten", hot("jobs"))}
           ${door("dealer", "Autohaus", `Kemper: ${dealerStock(c).length} Autos, Probefahrt`, hot("dealer"))}
         </div>
+        ${this.mapHtml()}
         <section class="plate chapter">
           <h3>Kapitel ${ch.n}: ${ch.title}</h3>
           <p class="chapter__next">${next ? `Nächstes Ziel: <b>${next.title}</b>` : seasonDone(c) ? "Saison gewonnen! Freies Spiel: Rennen, Jobs und Autohaus bleiben offen." : "Kapitel geschafft."}</p>
@@ -228,13 +234,23 @@ export class CareerScreen {
         </section>
         <div class="garage__foot">
           ${sideJobAvailable(c) ? `<button type="button" class="btn" data-act="side">Nebenjob bei Gerd (+${eur(sideJobPay(c))})</button>` : ""}
+          <button type="button" class="btn btn--small" data-act="sleep">Feierabend: nächster Tag</button>
           <button type="button" class="btn btn--small" data-act="reset">Neue Karriere</button>
         </div>
       </section>`, "hub");
     this.on("[data-act=races]", () => this.races());
     this.on("[data-act=shop]", () => this.shop());
-    // at the pump already (a refuel left half-way, #199): straight on with it, no second drive
-    this.on("[data-act=station]", () => (c.at === "station" ? this.pump() : void this.drive("station")));
+    // at the pump already (a refuel left half-way, #199): straight on with it; else the trip over the map
+    this.on("[data-act=station]", () => (c.at === "tanke" ? this.pump() : this.travel("tanke")));
+    this.wireMap();
+    this.on("[data-act=sleep]", () => {
+      c.world.day++;
+      c.world.minute = 8 * 60;
+      c.at = "werkstatt";
+      this.save();
+      const w = weatherOf(c.world.seed, c.world.day);
+      this.scene({ id: "day", lines: [["gerd", `Morgen, Tag ${c.world.day}. ${w.label}, ${fmt(w.highC)} °C am Nachmittag. ${w.kind === "wet" ? "Nasse Straße: früher bremsen." : w.kind === "cold" ? "Kalte Reifen haben erst mal wenig Grip." : w.kind === "warm" ? "Heiß heute, die Luft ist dünn: der Motor hat weniger Kraft." : "Gutes Wetter zum Fahren."}`]] }, () => this.hub());
+    });
     this.on("[data-act=jobs]", () => this.jobs());
     this.on("[data-act=dealer]", () => this.dealer());
     this.on("[data-act=bill]", () => {
@@ -252,6 +268,68 @@ export class CareerScreen {
     this.on("[data-act=reset]", () => {
       if (confirm("Neue Karriere beginnen? Der jetzige Spielstand geht verloren.")) this.start();
     });
+  }
+
+  /** Day, time and weather of the career world (#199): they run by themselves and can't be set. */
+  private worldStrip(): string {
+    const w = this.c!.world;
+    const wx = weatherOf(w.seed, w.day);
+    const now = ambientAt(wx, w.minute);
+    return `<p class="world" data-c="world" role="status"><b>Tag ${w.day}</b><span>${timeLabel(w.minute)}</span><span class="world__wx world__wx--${wx.kind}">${wx.label}</span><span class="num">${fmt(now)} °C</span></p>`;
+  }
+
+  /** Small town map (#199): places and roads as SVG, "Du bist hier", tap a place to drive there. */
+  private mapHtml(): string {
+    const c = this.c!;
+    const roads = ROADS.map((r) => {
+      const a = placeOf(r.a)!;
+      const b = placeOf(r.b)!;
+      return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" class="tmap__road"/>`;
+    }).join("");
+    const pins = PLACES.map((p) => {
+      const here = p.id === c.at;
+      return `<g class="tmap__pin${here ? " is-here" : ""}" transform="translate(${p.x} ${p.y})"><circle r="${here ? 3.4 : 2.6}"/>${here ? `<circle r="5.5" class="tmap__halo"/>` : ""}</g>
+        <text x="${p.x}" y="${p.y + (p.y > 55 ? -4.5 : 6.5)}" class="tmap__label" text-anchor="${p.x > 80 ? "end" : p.x < 20 ? "start" : "middle"}">${esc(p.name)}</text>`;
+    }).join("");
+    const list = PLACES.map((p) => {
+      const cost = travelCost(c.at, p.id, 6);
+      const here = p.id === c.at;
+      return `<li><button type="button" class="btn btn--small tmap__go" data-go="${p.id}" ${here ? 'aria-current="location"' : ""}>
+        <span>${esc(p.name)}</span><small>${here ? "Du bist hier" : `${fmt((cost?.distM ?? 0) / 1000, 1)} km · ${p.what}`}</small></button></li>`;
+    }).join("");
+    return `<section class="plate tmap" aria-label="Ortskarte Heimbach">
+      <h3>Heimbach</h3>
+      <svg class="tmap__svg" viewBox="0 0 100 70" role="img" aria-label="Karte: ${esc(placeOf(c.at)!.name)}, Du bist hier">${roads}${pins}</svg>
+      <ul class="tmap__list">${list}</ul>
+    </section>`;
+  }
+
+  private wireMap() {
+    this.on("[data-go]", (b) => {
+      const id = b.dataset.go as PlaceId;
+      if (id === this.c!.at) return this.arrive(id);
+      this.travel(id);
+    });
+  }
+
+  /** A trip over the map: a short drive on the road's route that costs fuel and time and can show symptoms. */
+  private travel(to: PlaceId) {
+    const c = this.c!;
+    const car = activeCar(c);
+    const lib = libOf(car);
+    const ev = !!lib.setup.ev && !lib.engineId;
+    if (!ev && car.fuelL < 0.3 && to !== "tanke") return this.scene({ id: "nofuel", lines: [["gerd", "Mit leerem Tank kommst du nicht weit. Erst zur Tankstelle."]] });
+    if (car.cond.engine <= 0) return this.scene({ id: "dead", lines: [["gerd", "Der Motor ist hin. Ab in die Werkstatt."]] });
+    void this.drive("travel", { to });
+  }
+
+  /** Arrived at a place: its screen. */
+  private arrive(to: PlaceId) {
+    if (to === "tanke") return this.pump();
+    if (to === "kemper") return this.dealer();
+    if (to === "kunde") return this.jobs();
+    if (to === "flugplatz" || to === "pass" || to === "huegel") return this.races();
+    this.hub();
   }
 
   private back(): string {
@@ -358,11 +436,22 @@ export class CareerScreen {
     const car = activeCar(c);
     const lib = libOf(car);
     const disc = repairDiscount(c);
-    const parts = PARTS.map((p) => {
-      const cost = repairCost(p, car.cond[p], lib, disc);
-      return `<li><span>${PART_LABEL[p]} <b class="num">${fmt(car.cond[p])} %</b></span>
-        <button type="button" class="btn btn--small" data-fix="${p}" ${cost === 0 || c.money < cost ? "disabled" : ""}>${cost === 0 ? "in Ordnung" : `Reparieren ${eur(cost)}`}</button></li>`;
-    }).join("");
+    // repair costs must be found out (#199): without a diagnosis only Gerd's guesses, with it every fault and its price
+    const known = diagnosisValid(car);
+    const faults = known ? diagnose(car.cond, (p) => repairCost(p, car.cond[p], lib, disc)) : [];
+    const parts = known
+      ? PARTS.map((p) => {
+        const f = faults.find((x) => x.part === p);
+        const cost = f ? f.partsEur + f.labourEur : 0;
+        return `<li class="fault${f ? ` fault--${f.severity}` : ""}"><span>${PART_LABEL[p]} <b class="num">${fmt(car.cond[p])} %</b>${f ? `<small>${esc(f.text)} · Teile ${eur(f.partsEur)}, Arbeit ${eur(f.labourEur)}</small>` : ""}</span>
+          <button type="button" class="btn btn--small" data-fix="${p}" ${cost === 0 || c.money < cost ? "disabled" : ""}>${cost === 0 ? "in Ordnung" : `Reparieren ${eur(cost)}`}</button></li>`;
+      }).join("")
+      : PARTS.map((p) => {
+        const h = vagueHint(p, car.cond[p], car.felt ?? []);
+        return `<li><span>${PART_LABEL[p]}</span><small class="shop__hint">${h ? esc(h) : "nichts aufgefallen"}</small></li>`;
+      }).join("");
+    const diagBtn = known ? `<p class="shop__note">Diagnose von ${fmt(car.diagKm!)} km, gilt noch ${fmt(Math.max(0, DIAG_VALID_KM - (car.km - car.diagKm!)))} km.</p>`
+      : `<p><button type="button" class="btn btn--primary" data-act="diag" ${c.money < DIAG_FEE ? "disabled" : ""}>Diagnose ${eur(DIAG_FEE)}</button> <small>Gerd liest aus, fährt Probe und schaut von unten.</small></p>`;
     const stages = ([1, 2, 3] as const).map((s) => {
       const owned = car.stage >= s;
       const price = stagePrice(lib.engineId, s);
@@ -372,16 +461,23 @@ export class CareerScreen {
         <button type="button" class="btn btn--small" data-stage="${s}" ${can ? "" : "disabled"}>${owned ? "eingebaut" : avail ? `Kaufen ${eur(price)}` : `ab Kapitel ${STAGE_CHAPTER[s]}`}</button></li>`;
     }).join("");
     this.show(`${this.back()}<h2 class="career__h">Werkstatt</h2>
-      <section class="plate shop"><h3>Reparatur${disc ? " (Prüfstand: −15 %)" : ""}</h3><ul class="shop__list">${parts}</ul>
-        <p class="shop__note">Neupreise: ${PARTS.map((p) => `${PART_LABEL[p]} ${eur(partPrice(p, lib))}`).join(", ")}.</p></section>
+      <section class="plate shop"><h3>${known ? "Befund" : "Was ist mit dem Auto?"}${disc ? " (Prüfstand: −15 %)" : ""}</h3>${diagBtn}<ul class="shop__list">${parts}</ul></section>
       <section class="plate shop"><h3>Tuning (Werkbank)</h3><ul class="shop__list">${stages}</ul></section>
       <div class="dyno" data-c="dyno" hidden></div>`, "shop");
     this.on("[data-act=hub]", () => this.hub());
+    this.on("[data-act=diag]", () => {
+      if (c.money < DIAG_FEE) return;
+      car.diagKm = car.km;
+      this.pay(-DIAG_FEE);
+      this.shop();
+    });
     this.on("[data-fix]", (b) => {
       const p = b.dataset.fix as Part;
       const cost = repairCost(p, car.cond[p], lib, disc);
-      if (c.money < cost) return;
+      if (c.money < cost || !diagnosisValid(car)) return;
       car.cond[p] = 100;
+      // the part is new: what was felt from it is gone
+      car.felt = (car.felt ?? []).filter((id) => SYMPTOMS[id as SymptomId]?.part !== p);
       this.pay(-cost);
       this.shop();
     });
@@ -509,9 +605,11 @@ export class CareerScreen {
     }
   }
 
-  private async drive(kind: DriveKind, o: { e?: RaceEvent; job?: Job; stock?: StockCar } = {}) {
+  private async drive(kind: DriveKind, o: { e?: RaceEvent; job?: Job; stock?: StockCar; to?: PlaceId } = {}) {
     const c = this.c!;
-    const { e, job, stock } = o;
+    const { e, job, stock, to } = o;
+    const from = c.at;
+    const trip = kind === "travel" ? travelCost(from, to!, 6) : null;
     // a test drive takes the dealer's car as it is; it is not the player's and nothing of it is kept
     const car: CareerCar = stock ? stockAsCar(stock) : activeCar(c);
     const lib = libOf(car);
@@ -520,11 +618,15 @@ export class CareerScreen {
     if (visit !== this.visit) return;
     if (e?.entry) this.pay(-e.entry);
     // a station run or job left half-way goes on where it stopped (#199); any other drive leaves the pump
-    const saved = kind === "station" || kind === "job" ? findTrip(c, kind, job?.id) : undefined;
-    // a bit before the stop at the latest: the last metres are driven and braked again (review #200)
-    const resume = saved ? { ...saved, posM: resumePos(saved.posM, kind === "job" ? job!.distM : STATION_M) } : null;
-    if (kind !== "test") c.at = "garage";
-    const route: Terrain = kind === "job" ? job!.route : kind === "station" || kind === "test" ? "flat" : kind === "hill" ? HILL_ROUTE : kind === "efficiency" ? ECO.route : "static";
+    const saved = kind === "travel" || kind === "job" ? findTrip(c, kind, kind === "job" ? job?.id : to) : undefined;
+    // a trip saved from another place does not fit any more (review #201); a bit before the stop at the latest, so the
+    // last metres are driven and braked again (review #200)
+    const fits = saved && (saved.kind !== "travel" || saved.from === from);
+    if (saved && !fits) clearTrip(c, kind as "travel", to);
+    const resume = saved && fits ? { ...saved, posM: resumePos(saved.posM, kind === "job" ? job!.distM : trip?.distM ?? STATION_M) } : null;
+    // races and jobs start and end at the workshop; a trip ends at its place
+    if (kind !== "test") c.at = "werkstatt";
+    const route: Terrain = kind === "job" ? job!.route : kind === "travel" ? trip!.route : kind === "test" ? "flat" : kind === "hill" ? HILL_ROUTE : kind === "efficiency" ? ECO.route : "static";
     const host = document.createElement("div");
     host.className = "career__drive";
     this.show("", "drive");
@@ -542,8 +644,9 @@ export class CareerScreen {
     if (car.stage > 0) app.setTuningStage(car.stage);
     // the car's wear acts on the physics (#191): a tired engine pulls less, a worn clutch slips, old tyres slide
     app.setCondition(physicsCondition(car.cond));
-    // races on their own weather: dry, or the wet qualifying of chapter 5
-    if (e) d.setEnvironment({ weather: e.surface ?? "dry" });
+    // the world's weather and air temperature of this moment (#199); the wet qualifying of chapter 5 stays wet
+    const env = worldEnvironment(c.world.seed, c.world.day, c.world.minute);
+    d.setEnvironment({ ...env, ...(e?.surface ? { weather: e.surface } : {}) });
     // fuel and time of the part already driven count on (resumed drive)
     const fuel0 = car.fuelL + (resume?.fuelUsedL ?? 0);
     const start0 = resume?.posM ?? 0;
@@ -588,11 +691,20 @@ export class CareerScreen {
     const missed: string[] = [];
     let flash = "";
     let flashT = 0;
-    let target = kind === "job" ? job!.distM : STATION_M;
+    let target = kind === "job" ? job!.distM : trip?.distM ?? STATION_M;
+    const placeName = to ? placeOf(to)!.name : "";
+    // symptoms from the wear (#199): each once per drive, shown for a few seconds and remembered for Gerd
+    const sym = document.createElement("span");
+    sym.className = "rhud__sym";
+    sym.setAttribute("role", "status");
+    hud.append(sym);
+    const felt = new Set<SymptomId>();
+    let symT = 0;
+    let symHold = 0;
     const timer = new DragTimer(kind === "drag" ? QUARTER_M : VMAX_DIST_M);
     let moving = -1;
     sub.textContent = race ? "Zündung, Starter, 1. Gang: dann geht die Ampel an."
-      : kind === "station" ? "Fahr zur Tankstelle und halte an der Zapfsäule."
+      : kind === "travel" ? `Fahr zu: ${placeName} (${fmt(target / 1000, 1)} km) und halte dort an.`
       : kind === "efficiency" ? `Losfahren, wenn du bereit bist. ${fmt(ECO.distM / 1000)} km, Zeitlimit ${mmss(ECO.limitS)}.`
       : kind === "test" ? `Probefahrt: ${fmt(TEST_DRIVE.distM / 1000, 1)} km. Gib ruhig mal Gas.`
       : "Fahr zum Kunden und halte dort an.";
@@ -627,6 +739,21 @@ export class CareerScreen {
         }
         prevPos = pos;
         fade = Math.max(fade, ds.brakeLoss ?? 0);
+        // symptoms: what a worn part does to this frame (career-world.ts); a full-load flare must last 0,4 s
+        symT -= dt;
+        if (symT <= 0) sym.textContent = "";
+        if (kind !== "test") {
+          const ratio = ds.gear > 0 ? d.gearbox.ratios[ds.gear - 1] ?? 0 : 0;
+          const slipRpm = ratio ? s.rpm - coupledRpm(ds.speedKmh, d.vehicle.wheelRadiusM, ratio, ds.finalDrive) : 0;
+          const now = symptomsOf({ cond: physicsCondition(car.cond), pedal, gear: ds.gear, kmh: ds.speedKmh, slipRpm, brakeLoss: ds.brakeLoss ?? 0 });
+          symHold = now.length ? symHold + dt : 0;
+          const fresh = now.find((x) => !felt.has(x));
+          if (fresh && symHold > 0.4) {
+            felt.add(fresh);
+            sym.textContent = SYMPTOMS[fresh].text;
+            symT = 3.5;
+          }
+        }
         // brakes: kinetic energy taken out while braking; clutch: slip power T·ω·(1 − engagement) [S]
         if (brake > 0 && v < prevV) w.brakeMJ += (0.5 * mass * (prevV * prevV - v * v)) / 1e6;
         if (s.running && ds.gear !== 0 && ds.clutch < 0.98) w.clutchMJ += (Math.max(0, s.torqueNm) * ((s.rpm * Math.PI) / 30) * (1 - ds.clutch) * dt) / 1e6;
@@ -698,13 +825,14 @@ export class CareerScreen {
         }
         // overshot the stop: back up with the reverse gear, or far past it once around the block
         if (pos > target + 300) {
-          target += kind === "job" ? 600 : STATION_M;
+          target += kind === "job" ? 600 : 400;
           sub.textContent = "Vorbei. Einmal um den Block, gleich nochmal.";
         }
         const left = target - pos;
         main.textContent = kind === "job" ? mmss(t) : `${fmt(Math.max(0, left))} m`;
+        if (kind === "travel" && left >= 150) sub.textContent = `${placeName}: noch ${fmt(left)} m`;
         // near the stop or past it: always how far, so a stop beside the door is never silent (#199)
-        if (left < 150) sub.textContent = stopHint(pos, target, kind === "station" ? "Zapfsäule" : "Kunde");
+        if (left < 150) sub.textContent = stopHint(pos, target, kind === "travel" ? (to === "tanke" ? "Zapfsäule" : placeName) : "Kunde");
         else if (kind === "job") sub.textContent = `${fmt(Math.max(0, left))} m bis zum Kunden · ${fmt(Math.max(0, fuel0 - d.tank.levelL), 2)} l${fade > 0.15 ? ` · Bremsen ${fmt(fade * 100)} % schwächer` : ""}`;
         if (atStop(pos, ds.speedKmh, target)) end({});
       },
@@ -742,17 +870,21 @@ export class CareerScreen {
       car.km += w.km;
       car.fuelL = d.tank.levelL;
       // a station run or job left half-way: where it got to, its time and fuel; arrived: done (#199)
-      if (kind === "station" || kind === "job") {
-        if (aborted) keepTrip(c, { kind, ...(job ? { jobId: job.id } : {}), posM: resume && !placed ? resume.posM : Math.max(0, d.state.positionM ?? 0), timeS: t, fuelUsedL });
-        else clearTrip(c, kind, job?.id);
+      if (felt.size) car.felt = [...new Set([...(car.felt ?? []), ...felt])];
+      // the clock runs on: the drive's time, and for races and jobs the way there and back (≈ 20 min)
+      advanceClock(c.world, t / 60 + (kind === "travel" ? 0 : 20));
+      if (kind === "travel" || kind === "job") {
+        if (aborted) keepTrip(c, { kind, ...(job ? { jobId: job.id } : {}), ...(to ? { to, from } : {}), posM: resume && !placed ? resume.posM : Math.max(0, d.state.positionM ?? 0), timeS: t, fuelUsedL });
+        else clearTrip(c, kind, kind === "job" ? job?.id : to);
       }
-      if (kind === "station" && !aborted) c.at = "station";
+      // a trip left half-way: back at the start; arrived: at the place
+      if (kind === "travel") c.at = aborted ? from : to!;
       this.stopDrive();
       this.save();
       if (leaving) return;
       const wearCost = PARTS.reduce((s, p) => s + repairCost(p, car.cond[p], lib) - repairCost(p, old[p], lib), 0);
       if (aborted) return this.hub();
-      if (kind === "station") return this.pump();
+      if (kind === "travel") return this.arrive(to!);
       if (kind === "job") return this.jobResult(job!, res, wearCost);
       this.raceResult(e!, res, wearCost);
     };
@@ -839,8 +971,6 @@ export class CareerScreen {
     this.on("[data-act=pay]", () => {
       stopFlow();
       this.keepProgress = null;
-      // off from the pump: the next refuel is a drive again
-      c.at = "garage";
       this.save();
       if (car.fuelL >= cap * 0.9) this.complete("tank1", () => this.hub());
       else if (!this.c!.done.includes("tank1")) this.scene({ id: "half", lines: [["gerd", "Halb voll ist halb leer. Für die Saison brauchst du einen vollen Tank."]] }, () => this.hub());
@@ -852,7 +982,7 @@ export class CareerScreen {
   private chargeStation(car: CareerCar, ev: EvConfig) {
     const c = this.c!;
     this.show(`<section class="plate pump"><h2>Ladesäule</h2><p class="pump__kind">Ladekurve wie im echten Auto: Ab 80 % wird es zäh.</p><div data-slot="charge"></div></section>`, "pump");
-    const panel = new ChargePanel({ ev, soc: car.soc ?? 0.2, tempC: packTempOf(car), ambientC: CAREER_AMBIENT_C, budgetEur: Math.max(0, c.money) });
+    const panel = new ChargePanel({ ev, soc: car.soc ?? 0.2, tempC: packTempOf(car), ambientC: ambientAt(weatherOf(c.world.seed, c.world.day), c.world.minute), budgetEur: Math.max(0, c.money) });
     this.body.querySelector("[data-slot=charge]")!.append(panel.el);
     requestAnimationFrame(() => panel.redraw());
     panel.onDone = (s) => {

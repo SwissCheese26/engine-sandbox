@@ -117,6 +117,9 @@ export async function careerChecks({ browser, base, outDir, failures, errors, la
 
     // Werkstatt: new tyres, Stage 1
     await page.click("[data-act=shop]");
+    // repair costs are found out first (#199): the diagnosis
+    await page.click("[data-act=diag]");
+    await page.waitForTimeout(1000);
     const m2 = await money(page);
     const fix = await page.textContent("[data-fix=tyres]");
     const cost = Number(fix.replace(/[^\d]/g, ""));
